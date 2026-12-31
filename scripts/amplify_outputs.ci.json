@@ -1,0 +1,16 @@
+{
+  "version": "1.4",
+  "auth": {
+    "aws_region": "us-west-2",
+    "user_pool_id": "us-west-2_ci",
+    "user_pool_client_id": "ci",
+    "identity_pool_id": "us-west-2:00000000-0000-0000-0000-000000000000",
+    "unauthenticated_identities_enabled": true
+  },
+  "data": {
+    "url": "https://ci.invalid/graphql",
+    "aws_region": "us-west-2",
+    "default_authorization_type": "AWS_IAM",
+    "authorization_types": []
+  }
+}

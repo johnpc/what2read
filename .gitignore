@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+.amplify
+amplify_outputs.json
+.env*
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*

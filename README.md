@@ -1,0 +1,56 @@
+# what2read
+
+**One question for the book club: what are we reading next?** Anyone types their name, nominates
+books, then the group votes. Pick a different voting method each round and see how they disagree.
+
+Live at **https://what2read.jpc.io** · no accounts, no passwords: open it, type your name.
+
+Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books on Amplify Gen 2.
+
+## What it does
+
+- **Nominate** — search [Hardcover](https://hardcover.app), pick a book, and the card fills
+  itself: cover, blurb, author, year, page count, rating, genres, and the **audiobook length**
+  (from the most popular audio edition) with its narrator. Add a one-line pitch. Not on
+  Hardcover? Add it by hand.
+- **Rounds** — start a vote over the shelf (or a subset). Choose the method:
+  - _Approval_: tick everything you'd happily read.
+  - _Ranked choice_: order the books; decided by instant-runoff, with Borda and Condorcet shown
+    alongside so you can argue about it.
+  - _10 points_: spend a budget however you like.
+- **Secret or open ballots** — hide choices until the round closes, or watch the live tally.
+- **Close & read** — the winner comes off the shelf. History keeps every round and its ballots;
+  a picked book can go back on the shelf.
+
+## Built on AWS Amplify Gen 2
+
+| Piece     | What it is here                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| Hosting   | Vite SPA on Amplify Hosting (static), `main` auto-builds                                            |
+| API       | AppSync custom queries/mutations only (no models), each handled by a Lambda                         |
+| Data      | Three DynamoDB tables (Books, Rounds, Ballots), on-demand, defined in CDK in `amplify/backend.ts`   |
+| Access    | Nobody signs in: Cognito identity pool **guest** credentials; you say who you are with a typed name |
+| Rules     | `amplify/functions/api/ops.ts` validates every write; secret ballots are filtered server-side       |
+| Hardcover | `amplify/functions/hardcover` proxies the GraphQL API with a secret key, caches, and rate-limits    |
+
+## Develop
+
+```bash
+npm install
+npm run sandbox:once     # deploy a personal sandbox backend, writes amplify_outputs.json
+npm run dev              # http://localhost:5173
+npm run check-flow       # two members exercise every API op, including every refusal
+npm run quality          # lint, format, typecheck, tests + coverage, build
+```
+
+The sandbox needs the Hardcover key once: `npx ampx sandbox secret set HARDCOVER_API_KEY`.
+
+## Layout
+
+```
+amplify/                backend: auth (guest only), data (custom ops), functions/api, functions/hardcover
+shared/                 types, ballot rules, tallies, Hardcover parsing — used by Lambdas and browser
+src/features/{access,books,hardcover,rounds}/   api · hooks · components · tests
+src/pages/              one file per route
+scripts/check-flow.mjs  end-to-end API check against a deployed backend
+```

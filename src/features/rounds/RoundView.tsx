@@ -1,0 +1,118 @@
+import { useMemo } from "react";
+import { useRoundDetail } from "./useRounds";
+import { CloseRoundPanel } from "./CloseRoundPanel";
+import { useBallot } from "./useBallot";
+import { computeResults } from "@shared/results";
+import { METHODS } from "@shared/ballot";
+import { BallotEditor } from "./BallotEditor";
+import { RoundResults } from "./RoundResults";
+import { VoterList } from "./VoterList";
+import { useBooks } from "@/features/books/useBooks";
+import { useIdentity } from "@/features/access/useName";
+import { BookCard } from "@/features/books/BookCard";
+import { LoadState } from "@/components/LoadState";
+import type { Book, RoundDetail } from "@shared/types";
+
+export function RoundView({ roundId }: { roundId: string }) {
+  const detail = useRoundDetail(roundId);
+  const { books, isLoading: booksLoading } = useBooks();
+  const booksById = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);
+  return (
+    <LoadState
+      isLoading={detail.isPending || booksLoading}
+      isError={detail.isError}
+      onRetry={() => void detail.refetch()}
+    >
+      {detail.data && <RoundBody detail={detail.data} booksById={booksById} />}
+    </LoadState>
+  );
+}
+
+function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<string, Book> }) {
+  const { round } = detail;
+  const { me } = useIdentity();
+  const method = METHODS.find((m) => m.id === round.method);
+  const results = useMemo(
+    () => computeResults(round.method, detail.bookIds, detail.ballots),
+    [round.method, detail.bookIds, detail.ballots],
+  );
+  const showResults = round.status === "closed" || !round.secret;
+  const winner = round.winnerBookId ? booksById.get(round.winnerBookId) : undefined;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">
+            {method?.name} · {round.secret ? "secret ballot" : "open ballot"} · {round.status}
+          </p>
+          <h1 className="text-3xl font-bold">{round.title}</h1>
+        </div>
+        <VoterList voters={detail.voters} />
+      </header>
+
+      {winner && (
+        <div className="card border-accent/50 bg-accent/10 p-5">
+          <p className="text-sm text-accent">We&apos;re reading</p>
+          <p className="title-serif text-2xl font-bold">{winner.title}</p>
+          {winner.authors.length > 0 && <p className="text-muted">{winner.authors.join(", ")}</p>}
+        </div>
+      )}
+
+      {round.status === "open" && (
+        <section className="card p-5">
+          <h2 className="mb-3 text-lg font-semibold">Your ballot</h2>
+          <BallotSection detail={detail} booksById={booksById} />
+        </section>
+      )}
+
+      {showResults && (
+        <section className="card p-5">
+          <h2 className="mb-3 text-lg font-semibold">{round.status === "closed" ? "Results" : "Live tally"}</h2>
+          <RoundResults results={results} booksById={booksById} voterCount={detail.ballots.length} />
+        </section>
+      )}
+
+      {round.status === "open" && (
+        <CloseRoundPanel
+          roundId={round.id}
+          winners={results.winners}
+          bookIds={detail.bookIds}
+          booksById={booksById}
+          voterCount={detail.voters.length}
+          canDelete={round.createdBy === me}
+        />
+      )}
+
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">The books</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {detail.bookIds.map((id) => {
+            const book = booksById.get(id);
+            return book ? <BookCard key={id} book={book} compact nominatorName={book.nominatedBy} /> : null;
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function BallotSection({ detail, booksById }: { detail: RoundDetail; booksById: Map<string, Book> }) {
+  const ballot = useBallot(detail);
+  return (
+    <div className="flex flex-col gap-3">
+      <BallotEditor ballot={ballot} booksById={booksById} bookIds={detail.bookIds} />
+      <p className="text-xs text-muted">
+        {ballot.error ? (
+          <span className="text-danger">{ballot.error}</span>
+        ) : ballot.saving ? (
+          "Saving…"
+        ) : ballot.cast ? (
+          "Saved. Change it any time before the round closes."
+        ) : (
+          "Nothing cast yet."
+        )}
+      </p>
+    </div>
+  );
+}
