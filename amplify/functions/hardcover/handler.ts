@@ -7,7 +7,8 @@ const PER_PAGE = 8;
 const CACHE_TTL_MS = 10 * 60_000;
 const BUDGET_PER_MINUTE = 50;
 
-type Event = { info?: { fieldName?: string }; arguments?: Record<string, unknown> };
+/** Amplify's function resolver puts fieldName at the top level; plain AppSync puts it under info. */
+type Event = { fieldName?: string; info?: { fieldName?: string }; arguments?: Record<string, unknown> };
 
 const cache = new Map<string, { at: number; value: unknown }>();
 const budget = { minute: 0, used: 0 };
@@ -97,7 +98,7 @@ async function bookDetail(id: number): Promise<BookDetail> {
 }
 
 export const handler = async (event: Event): Promise<unknown> => {
-  const field = event.info?.fieldName;
+  const field = event.fieldName ?? event.info?.fieldName;
   const args = event.arguments ?? {};
   if (field === "searchBooks") return searchBooks(String(args.q ?? ""));
   if (field === "bookDetail") return bookDetail(Number(args.hardcoverId));

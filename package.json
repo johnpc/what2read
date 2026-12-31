@@ -18,12 +18,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "quality": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build",
+    "quality": "npm run check:lock && npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build",
     "sandbox": "ampx sandbox --profile personal",
     "sandbox:once": "ampx sandbox --profile personal --once",
     "sandbox:delete": "ampx sandbox delete --profile personal",
     "check-flow": "node scripts/check-flow.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "check:lock": "npm ci --dry-run --ignore-scripts --loglevel=error > /dev/null"
   },
   "lint-staged": {
     "*.{ts,tsx,mjs}": [

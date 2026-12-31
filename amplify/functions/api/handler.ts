@@ -1,7 +1,8 @@
 import { DynamoStore } from "./dynamo";
 import { makeOps } from "./ops";
 
-type Event = { info?: { fieldName?: string }; arguments?: Record<string, unknown> };
+/** Amplify's function resolver puts fieldName at the top level; plain AppSync puts it under info. */
+type Event = { fieldName?: string; info?: { fieldName?: string }; arguments?: Record<string, unknown> };
 
 let ops: ReturnType<typeof makeOps> | undefined;
 
@@ -9,7 +10,8 @@ let ops: ReturnType<typeof makeOps> | undefined;
 export const handler = async (event: Event): Promise<unknown> => {
   ops ??= makeOps({ store: new DynamoStore() });
   const a = event.arguments ?? {};
-  switch (event.info?.fieldName) {
+  const field = event.fieldName ?? event.info?.fieldName;
+  switch (field) {
     case "listBooks":
       return ops.listBooks();
     case "nominateBook":
@@ -31,6 +33,6 @@ export const handler = async (event: Event): Promise<unknown> => {
     case "deleteRound":
       return ops.deleteRound(a.me, a.roundId);
     default:
-      throw new Error(`unknown field ${String(event.info?.fieldName)}`);
+      throw new Error(`unknown field ${String(field)}`);
   }
 };

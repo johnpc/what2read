@@ -86,3 +86,8 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   most popular audio edition with `audio_seconds`; summaries/compilations filtered out of search.
 - 2026-12-31 "Picked", not "read": closing a round takes the winner off the shelf; "Back to the
   shelf" undoes it from History.
+- 2026-12-31 `npm ci` vs bundled deps: npm 11 writes a lock that misses nested _bundled_ entries
+  under `@aws-amplify/{graphql-api,data}-construct` (toolkit-lib 1.19.0, @opentelemetry/core
+  2.0.0), so `npm ci` fails in Amplify's build. Fix: run `npm install` a second time over the
+  installed tree (records most), graft the rest from a sibling lock (yall). `npm run check:lock`
+  guards it; it runs first in `quality`.
