@@ -38,10 +38,18 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
 ```bash
 npm install
 npm run sandbox:once     # deploy a personal sandbox backend, writes amplify_outputs.json
+npm run fix-lock         # after any npm install: re-add bundled entries npm drops (see CLAUDE.md)
 npm run dev              # http://localhost:5173
 npm run check-flow       # two members exercise every API op, including every refusal
-npm run quality          # lint, format, typecheck, tests + coverage, build
+npm run test:e2e         # Playwright: Alice, Bob and Carol in separate browsers against the sandbox
+npm run quality          # lock check, lint, format, typecheck, tests + coverage, build
 ```
+
+The Playwright suite (`e2e/`) is multi-player: three named players in separate browser contexts
+run every real path against the live sandbox API: nominating from Hardcover (with the audiobook
+length) and by hand, duplicate and permission refusals, all three voting methods, secret vs open
+ballots, cross-player polling, closing by a non-creator, ties, delete-while-viewing, stale-tab
+conflicts, deep links. Data is tagged `[e2e]` and cleaned up through the API.
 
 The sandbox needs the Hardcover key once: `npx ampx sandbox secret set HARDCOVER_API_KEY`.
 

@@ -24,7 +24,10 @@
     "sandbox:delete": "ampx sandbox delete --profile personal",
     "check-flow": "node scripts/check-flow.mjs",
     "prepare": "husky",
-    "check:lock": "npm ci --dry-run --ignore-scripts --loglevel=error > /dev/null"
+    "check:lock": "npm ci --dry-run --ignore-scripts --loglevel=error > /dev/null",
+    "fix-lock": "node scripts/fix-lock.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed"
   },
   "lint-staged": {
     "*.{ts,tsx,mjs}": [
@@ -48,6 +51,7 @@
     "@aws-amplify/backend": "^1.25.1",
     "@aws-amplify/backend-cli": "^1.10.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

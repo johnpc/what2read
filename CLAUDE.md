@@ -63,7 +63,12 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
 - Local loop: `npm run sandbox:once` (deploys a personal sandbox, writes `amplify_outputs.json`),
   `npm run check-flow` (two members exercise every op incl. refusals), `npm run dev`.
   Sandbox secret: `npx ampx sandbox secret set HARDCOVER_API_KEY --profile personal`.
-  Branch secret lives in SSM `/amplify/<appId>/main/HARDCOVER_API_KEY` (SecureString).
+  The hosted secret lives in SSM at the **shared** path `/amplify/shared/<appId>/HARDCOVER_API_KEY`
+  (SecureString; app `d1ft7qws1zg8k6`). NOT `/amplify/<appId>/main/...`: Amplify's runtime reads
+  `/amplify/<appId>/main-branch-<hash>/...` or the shared path, and a missing secret leaves the env
+  var as the literal placeholder → "Hardcover returned 401" (bit us 2026-12-31). After changing the
+  value, recycle the function (any config touch) so warm containers re-resolve it. The same token
+  is in Vaultwarden (`vw.sh get HARDCOVER_API_KEY`) and ~/.homie-secrets/jpc.env.
 - DNS: jpc.io is on **Cloudflare**; `what2read` CNAME + ACM validation CNAME must stay
   **DNS-only** (grey cloud). Token `CLOUDFLARE_API_TOKEN` in ~/.zshrc.
 - Deploy: push to `main`; Amplify builds backend (`ampx pipeline-deploy`) then `dist/`.
@@ -86,6 +91,13 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   most popular audio edition with `audio_seconds`; summaries/compilations filtered out of search.
 - 2026-12-31 "Picked", not "read": closing a round takes the winner off the shelf; "Back to the
   shelf" undoes it from History.
+- 2026-12-31 Found by the e2e suite: `BookCard` as a picker inside the new-round form submitted
+  it (a bare `<button>` is `type=submit`), so toggling a book opened voting. Fixed with
+  `type="button"` + a component regression test. Lesson: any `<button>` rendered inside a form
+  needs an explicit type.
+- 2026-12-31 Ballot saves are serialised (`saveQueue.ts`), the draft ignores server copies while
+  a save is in flight, and each successful save refetches the round. Two quick taps plus a
+  poll/focus refetch could otherwise reset the ballot to a stale copy (seen with three players).
 - 2026-12-31 `npm ci` vs bundled deps: npm 11 writes a lock that misses nested _bundled_ entries
   under `@aws-amplify/{graphql-api,data}-construct` (toolkit-lib 1.19.0, @opentelemetry/core
   2.0.0), so `npm ci` fails in Amplify's build. Fix: run `npm install` a second time over the

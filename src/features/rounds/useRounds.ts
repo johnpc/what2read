@@ -61,6 +61,8 @@ export function useSaveBallot(roundId: string) {
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(key, ctx.prev);
     },
+    // Refetch after the write lands: cancels any poll that started before it and would be stale.
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
 

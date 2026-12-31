@@ -4,3 +4,5 @@ coverage
 .amplify
 amplify_outputs.json
 package-lock.json
+test-results
+playwright-report

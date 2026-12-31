@@ -18,6 +18,8 @@ export function BookCard({ book, nominatorName, footer, selected, onClick, compa
   return (
     <Wrapper
       onClick={onClick}
+      // Inside the new-round form a bare <button> would submit it: picking a book must only toggle.
+      {...(onClick ? { type: "button" as const } : {})}
       className={`card flex w-full overflow-hidden text-left transition ${onClick ? "hover:border-muted" : ""} ${
         selected ? "ring-2 ring-accent" : ""
       }`}

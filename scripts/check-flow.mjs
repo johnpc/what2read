@@ -40,7 +40,14 @@ try {
   console.log("shelf");
   const mk = (me, title, extra = {}) =>
     m.nominateBook({ me, book: JSON.stringify({ title, authors: ["Test"], ...extra }) });
-  const b1 = must(await mk(A, `Check ${stamp} one`, { hardcoverId: 900000000 + (stamp % 1e8), genres: ["Casual"], audioSeconds: 3600 }), "A nominates");
+  const b1 = must(
+    await mk(A, `Check ${stamp} one`, {
+      hardcoverId: 900000000 + (stamp % 1e8),
+      genres: ["Casual"],
+      audioSeconds: 3600,
+    }),
+    "A nominates",
+  );
   const b2 = must(await mk(B, `Check ${stamp} two`), "B nominates");
   const b3 = must(await mk(A, `Check ${stamp} three`), "A nominates 2");
   created.books.push([A, b1.id], [B, b2.id], [A, b3.id]);
@@ -57,11 +64,17 @@ try {
     "create round",
   );
   created.round = roundId;
-  refused(await m.createRound({ me: A, title: "x", method: "ranked", secret: true, bookIds: [b1.id] }), "needs 2+ books");
+  refused(
+    await m.createRound({ me: A, title: "x", method: "ranked", secret: true, bookIds: [b1.id] }),
+    "needs 2+ books",
+  );
   must(await m.castBallot({ me: A, roundId, payload: JSON.stringify({ ranking: [b1.id, b3.id, b2.id] }) }), "A votes");
   must(await m.castBallot({ me: B, roundId, payload: JSON.stringify({ ranking: [b2.id, b1.id] }) }), "B votes");
   refused(await m.castBallot({ me: B, roundId, payload: JSON.stringify({ approved: [b1.id] }) }), "wrong ballot shape");
-  refused(await m.castBallot({ me: B, roundId, payload: JSON.stringify({ ranking: ["nope"] }) }), "book outside the round");
+  refused(
+    await m.castBallot({ me: B, roundId, payload: JSON.stringify({ ranking: ["nope"] }) }),
+    "book outside the round",
+  );
   const asB = must(await q.roundDetail({ me: B, roundId }), "detail as B");
   assert(asB.ballots.length === 1 && asB.ballots[0].voter === B, "secret round: B sees only own ballot");
   assert(JSON.parse(asB.ballots[0].payload).ranking[0] === b2.id, "ballot payload round-trips as JSON");
@@ -74,7 +87,10 @@ try {
   assert(after.round.status === "closed" && after.round.winnerBookId === b1.id, "closed with winner");
   assert(after.ballots.length === 2, "closed round reveals everyone's ballots");
   assert(must(await q.listBooks(), "list").find((b) => b.id === b1.id).pickedAt !== null, "winner marked picked");
-  refused(await m.castBallot({ me: A, roundId, payload: JSON.stringify({ ranking: [b2.id] }) }), "ballots frozen after close");
+  refused(
+    await m.castBallot({ me: A, roundId, payload: JSON.stringify({ ranking: [b2.id] }) }),
+    "ballots frozen after close",
+  );
   refused(await m.closeRound({ roundId, winnerBookId: b2.id }), "cannot close twice");
   must(await m.unpickBook({ bookId: b1.id }), "unpick");
   console.log("\nALL CHECKS PASSED");
@@ -86,5 +102,6 @@ try {
   }
   const rounds = must(await q.listRounds(), "rounds");
   const left = rounds.filter((r) => r.title === "Test night" && r.status === "closed");
-  if (left.length) console.log(`  note: ${left.length} closed test round(s) stay (closed rounds can't be deleted by design)`);
+  if (left.length)
+    console.log(`  note: ${left.length} closed test round(s) stay (closed rounds can't be deleted by design)`);
 }
