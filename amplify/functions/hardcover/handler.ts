@@ -1,4 +1,12 @@
 import { parseAudioLengths, parseBookDetail, parseSearch, withAudioLengths } from "../../../shared/hardcover";
+import {
+  buildWhere,
+  hitFromBookRow,
+  isSection,
+  matchesFilters,
+  orderBy,
+  type ExploreFilters,
+} from "../../../shared/explore";
 import type { BookDetail, SearchHit } from "../../../shared/types";
 
 const URL = "https://api.hardcover.app/v1/graphql";
@@ -73,6 +81,63 @@ const DETAIL = `query Detail($id: Int!) {
   }
 }`;
 
+const EXPLORE_FIELDS = `id title pages rating ratings_count release_year users_count
+    image { url }
+    cached_tags
+    contributions { author { name } contribution }
+    editions(where: { reading_format_id: { _eq: 2 }, audio_seconds: { _is_null: false } },
+             order_by: { users_count: desc }, limit: 1) { audio_seconds users_count }`;
+
+const EXPLORE = `query Explore($where: books_bool_exp!, $order: [books_order_by!], $n: Int!) {
+  books(where: $where, order_by: $order, limit: $n) { ${EXPLORE_FIELDS} }
+}`;
+
+const TRENDING = `query Trending($from: date!, $to: date!) {
+  books_trending(from: $from, to: $to, limit: 40, offset: 0) { ids }
+}`;
+
+const BY_IDS = `query ByIds($ids: [Int!]!, $where: books_bool_exp!) {
+  books(where: { _and: [{ id: { _in: $ids } }, $where] }) { ${EXPLORE_FIELDS} }
+}`;
+
+const EXPLORE_LIMIT = 24;
+
+async function exploreBooks(section: unknown, filters: ExploreFilters): Promise<SearchHit[]> {
+  if (!isSection(section)) throw new Error("unknown section");
+  const key = `explore:${section}:${JSON.stringify(filters)}`;
+  return cached(key, async () => {
+    const where = buildWhere(section, filters);
+    let rows: unknown[];
+    if (section === "trending") {
+      spend(2);
+      const to = new Date();
+      const from = new Date(to);
+      from.setDate(from.getDate() - 30);
+      const t = await graphql<{ books_trending?: { ids?: number[] } }>(TRENDING, {
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+      });
+      const ids = t.books_trending?.ids ?? [];
+      if (ids.length === 0) return [];
+      const data = await graphql<{ books?: unknown[] }>(BY_IDS, { ids, where });
+      const byId = new Map((data.books ?? []).map((b) => [Number((b as { id: unknown }).id), b]));
+      rows = ids.map((id) => byId.get(id)).filter((b): b is unknown => b !== undefined); // keep trending order
+    } else {
+      spend(1);
+      const data = await graphql<{ books?: unknown[] }>(EXPLORE, {
+        where,
+        order: [orderBy(section)],
+        n: EXPLORE_LIMIT,
+      });
+      rows = data.books ?? [];
+    }
+    return rows
+      .map(hitFromBookRow)
+      .filter((h): h is SearchHit => h !== null && matchesFilters(h, filters))
+      .slice(0, EXPLORE_LIMIT);
+  });
+}
+
 async function searchBooks(q: string): Promise<SearchHit[]> {
   const term = q.trim().toLowerCase().slice(0, 120);
   if (term.length < 2) return [];
@@ -102,5 +167,17 @@ export const handler = async (event: Event): Promise<unknown> => {
   const args = event.arguments ?? {};
   if (field === "searchBooks") return searchBooks(String(args.q ?? ""));
   if (field === "bookDetail") return bookDetail(Number(args.hardcoverId));
+  if (field === "exploreBooks") {
+    const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+    return exploreBooks(args.section, {
+      genre: typeof args.genre === "string" && args.genre ? args.genre : null,
+      minHours: num(args.minHours),
+      maxHours: num(args.maxHours),
+      minPages: num(args.minPages),
+      maxPages: num(args.maxPages),
+      yearFrom: num(args.yearFrom),
+      audiobookOnly: args.audiobookOnly === true,
+    });
+  }
   throw new Error(`unknown field ${String(field)}`);
 };

@@ -14,7 +14,7 @@ import { useIdentity } from "@/features/access/useName";
 import type { Ballot, BallotPayload, Round, RoundDetail, VotingMethod } from "@shared/types";
 
 export function useRounds() {
-  const query = useQuery({ queryKey: ROUNDS_KEY, queryFn: fetchRounds, refetchInterval: 30_000 });
+  const query = useQuery({ queryKey: ROUNDS_KEY, queryFn: fetchRounds, refetchInterval: 60_000 });
   const rounds = query.data ?? [];
   return {
     rounds,
@@ -31,7 +31,7 @@ export function useRoundDetail(roundId: string) {
   return useQuery({
     queryKey: [...roundKey(roundId), me],
     queryFn: () => fetchRoundDetail(me, roundId),
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
   });
 }
 
@@ -61,8 +61,9 @@ export function useSaveBallot(roundId: string) {
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(key, ctx.prev);
     },
-    // Refetch after the write lands: cancels any poll that started before it and would be stale.
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    // Refetch once the write settles: a success cancels any poll that started before it and would
+    // be stale; a failure's rollback may itself be stale (e.g. the round closed under us).
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
 
@@ -105,5 +106,6 @@ export function useDeleteRound() {
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(ROUNDS_KEY, ctx.prev);
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ROUNDS_KEY }),
   });
 }

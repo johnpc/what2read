@@ -31,10 +31,13 @@ export const pointsOf = (p: BallotPayload | undefined): Record<string, number> =
 export const pointsSpent = (points: Record<string, number>): number =>
   Object.values(points).reduce((sum, n) => sum + n, 0);
 
-/** A ballot counts as cast when it expresses at least one preference. */
-export function isCast(method: VotingMethod, p: BallotPayload): boolean {
+/**
+ * A ballot counts as cast when it expresses at least one preference; a ranked ballot only when
+ * every book in the round is ranked (`candidateCount`).
+ */
+export function isCast(method: VotingMethod, p: BallotPayload, candidateCount = 1): boolean {
   if (method === "approval") return approvedOf(p).length > 0;
-  if (method === "ranked") return rankingOf(p).length > 0;
+  if (method === "ranked") return rankingOf(p).length > 0 && rankingOf(p).length >= candidateCount;
   return pointsSpent(pointsOf(p)) > 0;
 }
 
@@ -92,6 +95,7 @@ export function validateBallot(method: VotingMethod, payload: unknown, candidate
   if (new Set(ids).size !== ids.length) throw new Error("a book appears twice on the ballot");
   const allowed = new Set(candidates);
   if (ids.some((id) => !allowed.has(id))) throw new Error("ballot names a book that is not in this round");
+  if (method === "ranked" && ids.length !== candidates.length) throw new Error("rank every book in the round");
   return ids;
 }
 

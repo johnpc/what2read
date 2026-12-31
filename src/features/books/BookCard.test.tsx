@@ -20,7 +20,8 @@ const book: Book = {
   audioSeconds: 7200,
   narrators: [],
   note: "",
-  nominatedBy: "Alice",
+  addedBy: "Alice",
+  nominatedBy: null,
   pickedAt: null,
   createdAt: "",
 };
@@ -41,12 +42,17 @@ describe("BookCard", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("names the nominator when the book is lined up", () => {
+    render(<BookCard book={{ ...book, nominatedBy: "Bob" }} showWho compact />);
+    expect(screen.getByText("nominated by Bob")).toBeInTheDocument();
+  });
+
   it("shows the audiobook length, pages and rating chips", () => {
-    render(<BookCard book={book} nominatorName="Alice" />);
+    render(<BookCard book={book} showWho />);
     expect(screen.getByText("🎧 2h")).toBeInTheDocument();
     expect(screen.getByText("300 pages")).toBeInTheDocument();
     expect(screen.getByText("4.2 ★ (12)")).toBeInTheDocument();
-    expect(screen.getByText("nominated by Alice")).toBeInTheDocument();
+    expect(screen.getByText("added by Alice")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

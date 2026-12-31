@@ -47,19 +47,26 @@ export function NewRoundForm() {
 
       <section>
         <h2 className="mb-2 text-lg font-semibold">
-          Books in this round <span className="text-muted">({f.selected.size} picked)</span>
+          Nominations in this round <span className="text-muted">({f.selected.size} picked)</span>
         </h2>
         <LoadState
           isLoading={f.isLoading}
           isError={f.isError}
           onRetry={() => void f.refetch()}
           isEmpty={f.shelf.length < 2}
-          emptyTitle="Need at least two books on the shelf"
-          emptyHint="Nominate a couple more first."
+          emptyTitle="Need at least two nominations"
+          emptyHint="Only books lined up for the vote (one per person) can be in a round. Suggestions in the bin don't count until someone lines them up."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {f.shelf.map((b) => (
-              <BookCard key={b.id} book={b} compact selected={f.selected.has(b.id)} onClick={() => f.toggle(b.id)} />
+              <BookCard
+                key={b.id}
+                book={b}
+                compact
+                showWho
+                selected={f.selected.has(b.id)}
+                onClick={() => f.toggle(b.id)}
+              />
             ))}
           </div>
         </LoadState>

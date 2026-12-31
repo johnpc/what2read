@@ -1,5 +1,5 @@
 import { backend, toJson, unwrap } from "@/lib/backend";
-import type { Book, BookInput } from "@shared/types";
+import type { Book, BookInput, Lane } from "@shared/types";
 
 export const BOOKS_KEY = ["books"] as const;
 
@@ -10,8 +10,16 @@ export async function fetchBooks(): Promise<Book[]> {
   return unwrap(await backend.queries.listBooks()).map(asBook);
 }
 
-export async function nominateBook(me: string, book: BookInput): Promise<Book> {
-  return asBook(unwrap(await backend.mutations.nominateBook({ me, book: toJson(book) })));
+export async function nominateBook(me: string, book: BookInput, lane: Lane): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.nominateBook({ me, book: toJson(book), lane })));
+}
+
+export async function promoteBook(me: string, bookId: string): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.promoteBook({ me, bookId })));
+}
+
+export async function withdrawBook(me: string, bookId: string): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.withdrawBook({ me, bookId })));
 }
 
 export async function removeBook(me: string, bookId: string): Promise<void> {

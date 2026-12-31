@@ -10,12 +10,12 @@ export function defaultTitle(now: Date = new Date()): string {
 
 export function useNewRoundForm() {
   const navigate = useNavigate();
-  const { shelf, isLoading, isError, refetch } = useBooks();
+  const { nominations: shelf, isLoading, isError, refetch } = useBooks();
   const create = useCreateRound();
   const [title, setTitle] = useState(() => defaultTitle());
   const [method, setMethod] = useState<VotingMethod>("ranked");
   const [secret, setSecret] = useState(true);
-  const [picked, setPicked] = useState<Set<string> | null>(null); // null = "every book on the shelf"
+  const [picked, setPicked] = useState<Set<string> | null>(null); // null = "every nomination"
   const selected = picked ?? new Set(shelf.map((b) => b.id));
 
   const toggle = (id: string): void => {

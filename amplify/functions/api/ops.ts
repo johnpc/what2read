@@ -10,6 +10,7 @@ import {
   TITLE_MAX,
   type Ballot,
   type Book,
+  type Lane,
   type Round,
   type RoundDetail,
   type VotingMethod,
@@ -42,6 +43,8 @@ const obj = (v: unknown): Record<string, unknown> => {
   return parsed as Record<string, unknown>;
 };
 
+export const lane = (v: unknown): Lane => (v === "vote" ? "vote" : "bin");
+
 export function bookFromInput(input: unknown, me: string, id: string, now: string): Book {
   const b = obj(input);
   return {
@@ -61,7 +64,8 @@ export function bookFromInput(input: unknown, me: string, id: string, now: strin
     audioSeconds: optInt(b.audioSeconds),
     narrators: strs(b.narrators),
     note: text(b.note, NOTE_MAX, "note", false),
-    nominatedBy: me,
+    addedBy: me,
+    nominatedBy: null,
     pickedAt: null,
     createdAt: now,
   };
@@ -77,35 +81,82 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     return round;
   };
 
+  const inOpenRound = async (bookId: string): Promise<boolean> =>
+    (await store.listRounds()).some((r) => r.status === "open" && r.bookIds.includes(bookId));
+
+  /** Free `me`'s nomination slot: the current nomination goes back to the bin (never while it's in a vote). */
+  const displaceNomination = async (me: string, books: Book[]): Promise<void> => {
+    const current = books.find((b) => b.nominatedBy === me && b.pickedAt === null);
+    if (!current) return;
+    if (await inOpenRound(current.id)) fail(`"${current.title}" is in a vote right now; wait for it to close`);
+    await store.putBook({ ...current, nominatedBy: null });
+  };
+
   return {
     async listBooks(): Promise<Book[]> {
       return byNewest(await store.listBooks());
     },
 
-    async nominateBook(meRaw: unknown, input: unknown): Promise<Book> {
+    /**
+     * Put a book on the shelf: into the suggestion bin, or straight into your one nomination slot
+     * (displacing whatever was there into the bin).
+     */
+    async nominateBook(meRaw: unknown, input: unknown, laneRaw: unknown): Promise<Book> {
       const me = member(meRaw);
       const book = bookFromInput(input, me, id(), now());
+      const books = await store.listBooks();
       if (book.hardcoverId !== null) {
-        const dup = (await store.listBooks()).find((b) => b.hardcoverId === book.hardcoverId);
+        const dup = books.find((b) => b.hardcoverId === book.hardcoverId && b.pickedAt === null);
         if (dup) fail(`"${dup.title}" is already on the shelf`);
+      }
+      if (lane(laneRaw) === "vote") {
+        await displaceNomination(me, books);
+        book.nominatedBy = me;
       }
       await store.putBook(book);
       return book;
     },
 
+    /** Make a shelf book your nomination for the next vote (your previous one goes back to the bin). */
+    async promoteBook(meRaw: unknown, bookId: unknown): Promise<Book> {
+      const me = member(meRaw);
+      const books = await store.listBooks();
+      const book = books.find((b) => b.id === String(bookId)) ?? fail("no such book");
+      if (book.pickedAt !== null) fail("that book has already been picked");
+      if (book.nominatedBy === me) return book;
+      if (book.nominatedBy !== null) fail(`${book.nominatedBy} already has that lined up for the vote`);
+      await displaceNomination(me, books);
+      const next = { ...book, nominatedBy: me };
+      await store.putBook(next);
+      return next;
+    },
+
+    /** Take your nomination back into the suggestion bin. */
+    async withdrawBook(meRaw: unknown, bookId: unknown): Promise<Book> {
+      const me = member(meRaw);
+      const book = (await store.getBook(String(bookId))) ?? fail("no such book");
+      if (book.nominatedBy !== me) fail("that isn't your nomination");
+      if (await inOpenRound(book.id)) fail("that book is in a vote right now; wait for it to close");
+      const next = { ...book, nominatedBy: null };
+      await store.putBook(next);
+      return next;
+    },
+
     async removeBook(meRaw: unknown, bookId: unknown): Promise<boolean> {
       const me = member(meRaw);
       const book = (await store.getBook(String(bookId))) ?? fail("no such book");
-      if (book.nominatedBy !== me || book.pickedAt !== null) fail("only the nominator can remove an unpicked book");
-      const inOpenRound = (await store.listRounds()).some((r) => r.status === "open" && r.bookIds.includes(book.id));
-      if (inOpenRound) fail("that book is in a round that is still open");
+      if (book.addedBy !== me || book.pickedAt !== null) fail("only the person who added a book can remove it");
+      if (book.nominatedBy !== null && book.nominatedBy !== me)
+        fail(`${book.nominatedBy} has it lined up for the vote; it stays until they withdraw it`);
+      if (await inOpenRound(book.id)) fail("that book is in a round that is still open");
       await store.deleteBook(book.id);
       return true;
     },
 
     async unpickBook(bookId: unknown): Promise<boolean> {
       const book = (await store.getBook(String(bookId))) ?? fail("no such book");
-      if (book.pickedAt !== null) await store.putBook({ ...book, pickedAt: null });
+      // Back to the suggestion bin: whoever nominated it last time may have moved on.
+      if (book.pickedAt !== null) await store.putBook({ ...book, pickedAt: null, nominatedBy: null });
       return true;
     },
 
@@ -139,8 +190,9 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       if (ids.length < 2) fail("a round needs at least 2 books");
       const books = await store.listBooks();
       for (const bid of ids) {
-        const book = books.find((b) => b.id === bid);
-        if (!book || book.pickedAt !== null) fail("every book in a round must exist and be unpicked");
+        const book = books.find((b) => b.id === bid) ?? fail("every book in a round must exist and be unpicked");
+        if (book.pickedAt !== null) fail("every book in a round must exist and be unpicked");
+        if (book.nominatedBy === null) fail(`"${book.title}" is in the suggestion bin; only nominations go to a vote`);
       }
       const round: Round = {
         id: id(),

@@ -3,6 +3,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { NameProvider } from "./features/access/NameProvider";
 import { ToastProvider } from "./components/Toast";
 import { useToastStore } from "./components/toastStore";
+import { LiveUpdates } from "./components/LiveUpdates";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -19,6 +20,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <NameProvider>
+        <LiveUpdates />
         <ToastProvider>{children}</ToastProvider>
       </NameProvider>
     </QueryClientProvider>

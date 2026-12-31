@@ -13,14 +13,24 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
   itself: cover, blurb, author, year, page count, rating, genres, and the **audiobook length**
   (from the most popular audio edition) with its narrator. Add a one-line pitch. Not on
   Hardcover? Add it by hand.
+- **One nomination each** — every person lines up exactly one book for the next vote. Everything
+  else goes in the **suggestion bin** for the group to consider now or later; anyone can line a
+  bin book up as their own nomination. Lining up a second book asks first and sends the previous
+  one back to the bin. Nominations inside an open vote are locked until it closes.
+- **Explore** — Hardcover's trending, new releases, hot this year, most read, most rated and
+  highest rated, filtered by genre, audiobook length, pages and year; one tap pre-fills the
+  nomination form.
+- **Live** — every nomination, vote, close and delete reaches every open tab within a second
+  (AppSync subscriptions); nobody refreshes.
 - **Rounds** — start a vote over the shelf (or a subset). Choose the method:
   - _Approval_: tick everything you'd happily read.
-  - _Ranked choice_: order the books; decided by instant-runoff, with Borda and Condorcet shown
-    alongside so you can argue about it.
+  - _Ranked choice_: order **every** book (a partial ranking is only a draft); decided by
+    instant-runoff, with Borda and Condorcet shown alongside so you can argue about it.
   - _10 points_: spend a budget however you like.
 - **Secret or open ballots** — hide choices until the round closes, or watch the live tally.
-- **Close & read** — the winner comes off the shelf. History keeps every round and its ballots;
-  a picked book can go back on the shelf.
+- **Close & read** — the winner comes off the shelf. Results show the tally and **everyone's
+  ballot in full** (each person's order, ticks or points). History keeps every round; a picked
+  book can go back to the bin.
 
 ## Built on AWS Amplify Gen 2
 
@@ -48,8 +58,10 @@ npm run quality          # lock check, lint, format, typecheck, tests + coverage
 The Playwright suite (`e2e/`) is multi-player: three named players in separate browser contexts
 run every real path against the live sandbox API: nominating from Hardcover (with the audiobook
 length) and by hand, duplicate and permission refusals, all three voting methods, secret vs open
-ballots, cross-player polling, closing by a non-creator, ties, delete-while-viewing, stale-tab
-conflicts, deep links. Data is tagged `[e2e]` and cleaned up through the API.
+ballots, cross-player live updates (must arrive in under 6 s), closing by a non-creator, ties,
+delete-while-viewing, stale-tab conflicts, deep links, the one-nomination replace flow, and the
+Explore filters. It runs against a production build (`vite preview`). Data is tagged `[e2e]`
+and cleaned up through the API.
 
 The sandbox needs the Hardcover key once: `npx ampx sandbox secret set HARDCOVER_API_KEY`.
 

@@ -24,16 +24,24 @@ export async function leave(...players: Player[]): Promise<void> {
   for (const p of players) await p.context.close();
 }
 
-/** Nominate by hand through the UI; returns nothing, the shelf card is the proof. */
-export async function nominateManual(page: Page, title: string, authors = "Test Author", note = ""): Promise<void> {
+/** Add a book by hand through the UI, into the suggestion bin (default) or as the nomination. */
+export async function nominateManual(
+  page: Page,
+  title: string,
+  opts: { authors?: string; note?: string; lane?: "vote" | "bin" } = {},
+): Promise<void> {
   await page.goto("/nominate");
   await page.getByText("Not on Hardcover? Add it by hand").click();
   await page.locator("form input").first().fill(title);
-  await page.getByPlaceholder("Comma-separated").fill(authors);
-  if (note) await page.getByPlaceholder("Pitch it in a sentence").fill(note);
-  await page.getByRole("button", { name: "Add to the shelf" }).click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.getByPlaceholder("Comma-separated").fill(opts.authors ?? "Test Author");
+  if (opts.note) await page.getByPlaceholder("Pitch it in a sentence").fill(opts.note);
+  if (opts.lane === "vote") await page.getByRole("button", { name: /^Line up for the vote/ }).click();
+  else await page.getByRole("button", { name: "Add to the suggestion bin" }).click();
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }
+
+/** A shelf card by title, wherever it sits. */
+export const card = (page: Page, title: string) => page.locator(".card", { hasText: title }).first();
 
 /** Start a round over exactly the given book titles (deselecting everything else on the shelf). */
 export async function startRound(
@@ -41,7 +49,7 @@ export async function startRound(
   opts: { title: string; method: "Approval" | "Ranked choice" | "10 points"; secret: boolean; books: string[] },
 ): Promise<string> {
   await page.goto("/rounds/new");
-  await expect(page.getByText("Books in this round")).toBeVisible();
+  await expect(page.getByText("Nominations in this round")).toBeVisible();
   await page.getByLabel("Round name").fill(opts.title);
   await page.getByText(opts.method, { exact: true }).click();
   const secret = page.getByLabel(/Secret ballot/);

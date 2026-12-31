@@ -7,6 +7,7 @@ import { NewRoundPage } from "./pages/NewRound";
 import { RoundPage } from "./pages/Round";
 import { HistoryPage } from "./pages/History";
 import { WhoPage } from "./pages/Who";
+import { ExplorePage } from "./pages/Explore";
 
 export function App() {
   return (
@@ -16,6 +17,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/nominate" element={<NominatePage />} />
+          <Route path="/explore" element={<ExplorePage />} />
           <Route path="/rounds/new" element={<NewRoundPage />} />
           <Route path="/rounds/:id" element={<RoundPage />} />
           <Route path="/history" element={<HistoryPage />} />

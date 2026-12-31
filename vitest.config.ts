@@ -13,7 +13,15 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["shared/**/*.ts", "amplify/functions/**/*.ts", "src/features/**/*.ts"],
-      exclude: ["**/*.test.*", "**/resource.ts", "**/handler.ts", "**/dynamo.ts", "**/*Api.ts", "**/use*.ts"],
+      exclude: [
+        "**/*.test.*",
+        "**/resource.ts",
+        "**/handler.ts",
+        "**/dynamo.ts",
+        "**/publish.ts",
+        "**/*Api.ts",
+        "**/use*.ts",
+      ],
       thresholds: { lines: 90, functions: 90 },
     },
   },

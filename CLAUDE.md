@@ -54,10 +54,29 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
 - **Everything goes through `ops.ts`.** New capability = new op (pure, tested with `MemoryStore`)
   - a `case` in `handler.ts` + the custom op in `data/resource.ts` + an `*Api.ts` wrapper.
 - Names are free text (1–40 chars). The caller says who they are (`me`); nothing verifies it.
-  Nominator-only removes, creator-only deletes of open rounds, secret ballots filtered in
-  `roundDetail`: honour system with guard rails, same as what2play.
-- Ballot shapes: `approval {approved:[ids]}`, `ranked {ranking:[ids]}`, `points {points:{id:n}}`
-  with a 10-point budget; `shared/ballot.ts validateBallot` is the trigger.
+  Honour system with guard rails, same as what2play.
+- **Shelf model**: a book has `addedBy` (who put it on the shelf) and `nominatedBy` (whose one
+  nomination slot it fills; null = suggestion bin). `nominateBook(lane)`, `promoteBook`,
+  `withdrawBook` move books between bin and slot; lining up a new book displaces the old one into
+  the bin (refused while the old one is in an open round). Only `nominatedBy != null` books may
+  enter a round. Remove = `addedBy` only, never while someone else has it lined up or it's in an
+  open round. `unpickBook` returns a book to the bin (slot cleared).
+- Ballot shapes: `approval {approved:[ids]}`, `ranked {ranking:[ids]}` (**must rank every
+  book**; the UI keeps a partial ranking as a local draft and only saves when complete),
+  `points {points:{id:n}}` with a 10-point budget; `shared/ballot.ts validateBallot` is the trigger.
+- **Live updates**: every mutation in `handler.ts` ends with `publish(kind, id)`, which writes a
+  `ChangeEvent` row through the data client (`allow.resource(api)` at schema level). The browser
+  (`src/lib/live.ts`) subscribes to `ChangeEvent.onCreate` and invalidates `books` / `rounds` /
+  `["rounds", id]`. Polling (60 s / 30 s) is only a safety net. `a.handler.custom` subscriptions
+  are NOT allowed with guest auth, which is why it's a model.
+- Mutations invalidate on **settle**, not just success: a failed optimistic write's rollback can
+  itself be stale (the round closed under you) and must be replaced by a refetch.
+- Explore (`exploreBooks`): sections trending (`books_trending` ids → `books`), new (release_date
+  last 92 d), hot (this year), mostRead, mostRated, topRated (≥5000 ratings); filters are a Hasura
+  `where` (`shared/explore.ts buildWhere`) plus a client-side `matchesFilters` pass, because
+  `editions: {...}` means "some edition matches" while the card shows the most popular one.
+  Section + filters live in the URL (`urlState.ts`) so Back restores them. Hardcover lists need
+  `read:lists`, which the token lacks (no NYT bestsellers).
 - Hardcover: 60 req/min per token. The function caches 10 min and refuses past 50/min.
   Search = 2 calls (Typesense search + `books(where id _in)` for `audio_seconds`).
 - Local loop: `npm run sandbox:once` (deploys a personal sandbox, writes `amplify_outputs.json`),
@@ -98,6 +117,14 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
 - 2026-12-31 Ballot saves are serialised (`saveQueue.ts`), the draft ignores server copies while
   a save is in flight, and each successful save refetches the round. Two quick taps plus a
   poll/focus refetch could otherwise reset the ballot to a stale copy (seen with three players).
+- 2026-12-31 John: one true nomination per person per vote + a suggestion bin; replacing asks
+  first and keeps the old book in the bin; ranked ballots must rank every book; everyone's full
+  ballot is shown after the round; Explore page with Hardcover sections and filters; everything
+  live without refresh.
+- 2026-12-31 Found by the e2e suite: a nomination's optimistic insert duplicated the row a live
+  update had already delivered (dedupe by id); a failed ballot save rolled back to a stale "open"
+  round and hid the close until the next poll (invalidate on settle); Explore lost its filters on
+  Back (state moved to the URL).
 - 2026-12-31 `npm ci` vs bundled deps: npm 11 writes a lock that misses nested _bundled_ entries
   under `@aws-amplify/{graphql-api,data}-construct` (toolkit-lib 1.19.0, @opentelemetry/core
   2.0.0), so `npm ci` fails in Amplify's build. Fix: run `npm install` a second time over the

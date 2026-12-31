@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { BookDetail, BookInput } from "@shared/types";
+import type { BookDetail, BookInput, Lane } from "@shared/types";
 import { DESCRIPTION_MAX, NOTE_MAX, TITLE_MAX } from "@shared/types";
-import { useNominateBook } from "./useBooks";
+import { useBooks, useNominateBook } from "./useBooks";
+import { replaceQuestion } from "./shelfModel";
 
 export type NominateDraft = {
   title: string;
@@ -54,6 +55,7 @@ export function validateDraft(draft: NominateDraft): string | null {
 export function useNominateForm(detail: BookDetail | null) {
   const navigate = useNavigate();
   const nominate = useNominateBook();
+  const { mine } = useBooks();
   const [draft, setDraft] = useState<NominateDraft>(() => draftFromDetail(detail));
   const [error, setError] = useState<string | null>(null);
 
@@ -66,13 +68,15 @@ export function useNominateForm(detail: BookDetail | null) {
 
   const patch = (p: Partial<NominateDraft>): void => setDraft((d) => ({ ...d, ...p }));
 
-  const submit = async (): Promise<void> => {
+  /** `lane` "vote" lines it up as your one nomination (asking before it replaces another). */
+  const submit = async (lane: Lane): Promise<void> => {
     const problem = validateDraft(draft);
     if (problem) return setError(problem);
+    if (lane === "vote" && mine && !confirm(replaceQuestion(mine, draft.title.trim()))) return;
     setError(null);
-    await nominate.mutateAsync(toInput(draft, detail));
+    await nominate.mutateAsync({ book: toInput(draft, detail), lane });
     void navigate("/");
   };
 
-  return { draft, patch, error: error ?? nominate.error?.message ?? null, submit, isPending: nominate.isPending };
+  return { draft, patch, mine, error: error ?? nominate.error?.message ?? null, submit, isPending: nominate.isPending };
 }

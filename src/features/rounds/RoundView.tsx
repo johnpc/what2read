@@ -7,6 +7,7 @@ import { METHODS } from "@shared/ballot";
 import { BallotEditor } from "./BallotEditor";
 import { RoundResults } from "./RoundResults";
 import { VoterList } from "./VoterList";
+import { BallotsPanel } from "./BallotsPanel";
 import { useBooks } from "@/features/books/useBooks";
 import { useIdentity } from "@/features/access/useName";
 import { BookCard } from "@/features/books/BookCard";
@@ -73,6 +74,20 @@ function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<
         </section>
       )}
 
+      {showResults && (
+        <section className="card p-5">
+          <h2 className="mb-1 text-lg font-semibold">Everyone&apos;s ballots</h2>
+          <p className="mb-3 text-sm text-muted">
+            {round.method === "ranked"
+              ? "Each person's order, favourite first."
+              : round.method === "approval"
+                ? "What each person ticked."
+                : "How each person spent their points."}
+          </p>
+          <BallotsPanel method={round.method} ballots={detail.ballots} booksById={booksById} me={me} />
+        </section>
+      )}
+
       {round.status === "open" && (
         <CloseRoundPanel
           roundId={round.id}
@@ -89,7 +104,7 @@ function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<
         <div className="grid gap-3 sm:grid-cols-2">
           {detail.bookIds.map((id) => {
             const book = booksById.get(id);
-            return book ? <BookCard key={id} book={book} compact nominatorName={book.nominatedBy} /> : null;
+            return book ? <BookCard key={id} book={book} compact showWho /> : null;
           })}
         </div>
       </section>
@@ -109,6 +124,11 @@ function BallotSection({ detail, booksById }: { detail: RoundDetail; booksById: 
           "Saving…"
         ) : ballot.cast ? (
           "Saved. Change it any time before the round closes."
+        ) : ballot.method === "ranked" && ballot.remaining > 0 && ballot.ranking.length > 0 ? (
+          <span className="text-warn">
+            Rank {ballot.remaining} more book{ballot.remaining === 1 ? "" : "s"} to cast your ballot. Every book must be
+            ranked.
+          </span>
         ) : (
           "Nothing cast yet."
         )}

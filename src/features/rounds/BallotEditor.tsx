@@ -76,7 +76,9 @@ function RankedBallot({ ballot, booksById }: Omit<Props, "bookIds">) {
       </ol>
       {ballot.unranked.length > 0 && (
         <div>
-          <p className="mb-2 text-sm text-muted">Not ranked yet (tap to add, in order of preference):</p>
+          <p className="mb-2 text-sm text-muted">
+            Not ranked yet (tap to add, in order of preference; every book must be ranked):
+          </p>
           <ul className="flex flex-wrap gap-2">
             {ballot.unranked.map((id) => (
               <li key={id}>

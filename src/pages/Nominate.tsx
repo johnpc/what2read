@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { RequireName } from "@/components/RequireName";
 import { BookSearch } from "@/features/hardcover/BookSearch";
 import { useBookDetail } from "@/features/hardcover/useHardcover";
@@ -16,7 +17,11 @@ export function NominatePage() {
 type Stage = { kind: "search" } | { kind: "hardcover"; id: number } | { kind: "manual" };
 
 function Nominate() {
-  const [stage, setStage] = useState<Stage>({ kind: "search" });
+  const [params] = useSearchParams();
+  const fromExplore = Number(params.get("hardcoverId"));
+  const [stage, setStage] = useState<Stage>(() =>
+    Number.isInteger(fromExplore) && fromExplore > 0 ? { kind: "hardcover", id: fromExplore } : { kind: "search" },
+  );
   const { books } = useBooks();
   const taken = new Set(books.map((b) => b.hardcoverId).filter((id): id is number => id !== null));
   const hardcoverId = stage.kind === "hardcover" ? stage.id : null;
@@ -31,9 +36,14 @@ function Nominate() {
       {stage.kind === "search" && (
         <>
           <BookSearch onPick={(id) => setStage({ kind: "hardcover", id })} disabledIds={taken} />
-          <button className="self-start text-sm text-muted underline" onClick={() => setStage({ kind: "manual" })}>
-            Not on Hardcover? Add it by hand
-          </button>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <Link to="/explore" className="text-muted underline">
+              Need ideas? Explore trending, new, most read…
+            </Link>
+            <button className="text-muted underline" onClick={() => setStage({ kind: "manual" })}>
+              Not on Hardcover? Add it by hand
+            </button>
+          </div>
         </>
       )}
       {stage.kind === "hardcover" && detail.isPending && <p className="text-muted">Pulling details from Hardcover…</p>}

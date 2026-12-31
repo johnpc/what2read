@@ -12,7 +12,7 @@ export function NominateForm({ detail, onBack }: Props) {
       className="card flex flex-col gap-4 p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        void f.submit();
+        void f.submit("vote");
       }}
     >
       {detail && (
@@ -70,13 +70,23 @@ export function NominateForm({ detail, onBack }: Props) {
         />
       </label>
       {f.error && <p className="text-sm text-danger">{f.error}</p>}
-      <div className="flex justify-between">
+      <p className="text-xs text-muted">
+        {f.mine
+          ? `You already have “${f.mine.title}” lined up; lining this one up instead sends that one to the suggestion bin.`
+          : "One nomination each per vote. Not sure yet? Drop it in the suggestion bin for everyone to consider."}
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className="btn-ghost" onClick={onBack}>
           ← Back
         </button>
-        <button type="submit" className="btn-primary" disabled={f.isPending}>
-          {f.isPending ? "Adding…" : "Add to the shelf"}
-        </button>
+        <div className="flex gap-2">
+          <button type="button" className="btn-ghost" disabled={f.isPending} onClick={() => void f.submit("bin")}>
+            Add to the suggestion bin
+          </button>
+          <button type="submit" className="btn-primary" disabled={f.isPending}>
+            {f.isPending ? "Adding…" : f.mine ? "Line up for the vote (replace)" : "Line up for the vote"}
+          </button>
+        </div>
       </div>
     </form>
   );

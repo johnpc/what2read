@@ -1,10 +1,17 @@
 import { DynamoStore } from "./dynamo";
 import { makeOps } from "./ops";
+import { publish } from "./publish";
 
 /** Amplify's function resolver puts fieldName at the top level; plain AppSync puts it under info. */
 type Event = { fieldName?: string; info?: { fieldName?: string }; arguments?: Record<string, unknown> };
 
 let ops: ReturnType<typeof makeOps> | undefined;
+
+/** Answer for the write mutations, and the event every open tab receives (publish.ts). */
+const change = async (kind: "books" | "rounds" | "round", id: unknown) => {
+  await publish(kind, String(id));
+  return { kind, id: String(id) };
+};
 
 /** One function, every query and mutation: AppSync says which in `info.fieldName`. */
 export const handler = async (event: Event): Promise<unknown> => {
@@ -14,24 +21,45 @@ export const handler = async (event: Event): Promise<unknown> => {
   switch (field) {
     case "listBooks":
       return ops.listBooks();
-    case "nominateBook":
-      return ops.nominateBook(a.me, a.book);
+    case "nominateBook": {
+      const book = await ops.nominateBook(a.me, a.book, a.lane);
+      await publish("books", book.id);
+      return book;
+    }
+    case "promoteBook": {
+      const book = await ops.promoteBook(a.me, a.bookId);
+      await publish("books", book.id);
+      return book;
+    }
+    case "withdrawBook": {
+      const book = await ops.withdrawBook(a.me, a.bookId);
+      await publish("books", book.id);
+      return book;
+    }
     case "removeBook":
-      return ops.removeBook(a.me, a.bookId);
+      await ops.removeBook(a.me, a.bookId);
+      return change("books", a.bookId);
     case "unpickBook":
-      return ops.unpickBook(a.bookId);
+      await ops.unpickBook(a.bookId);
+      return change("books", a.bookId);
     case "listRounds":
       return ops.listRounds();
     case "roundDetail":
       return ops.roundDetail(a.me, a.roundId);
-    case "createRound":
-      return ops.createRound(a.me, a.title, a.method, a.secret, a.bookIds);
+    case "createRound": {
+      const id = await ops.createRound(a.me, a.title, a.method, a.secret, a.bookIds);
+      await publish("rounds", id);
+      return id;
+    }
     case "castBallot":
-      return ops.castBallot(a.me, a.roundId, a.payload);
+      await ops.castBallot(a.me, a.roundId, a.payload);
+      return change("round", a.roundId);
     case "closeRound":
-      return ops.closeRound(a.roundId, a.winnerBookId);
+      await ops.closeRound(a.roundId, a.winnerBookId);
+      return change("round", a.roundId);
     case "deleteRound":
-      return ops.deleteRound(a.me, a.roundId);
+      await ops.deleteRound(a.me, a.roundId);
+      return change("round", a.roundId);
     default:
       throw new Error(`unknown field ${String(field)}`);
   }

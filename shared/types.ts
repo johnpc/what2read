@@ -22,14 +22,23 @@ export type Book = {
   audioSeconds: number | null;
   narrators: string[];
   note: string;
-  nominatedBy: string;
+  /** Who put it on the shelf (suggestion bin or straight into the vote). */
+  addedBy: string;
+  /**
+   * Whose one nomination slot this book occupies, or null while it sits in the suggestion bin.
+   * Each person lines up at most one book for the next vote.
+   */
+  nominatedBy: string | null;
   /** Set when a round closed with this book as the winner. */
   pickedAt: string | null;
   createdAt: string;
 };
 
-/** What nominateBook accepts; the nominator comes from the caller's chosen name. */
-export type BookInput = Omit<Book, "id" | "nominatedBy" | "pickedAt" | "createdAt">;
+/** What nominateBook accepts; who added it comes from the caller's chosen name. */
+export type BookInput = Omit<Book, "id" | "addedBy" | "nominatedBy" | "pickedAt" | "createdAt">;
+
+/** Where a new book goes: lined up as your one nomination, or into the suggestion bin. */
+export type Lane = "vote" | "bin";
 
 export type Round = {
   id: string;

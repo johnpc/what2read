@@ -21,8 +21,14 @@ export const api = {
   async listRounds(): Promise<Round[]> {
     return unwrap(await client.queries.listRounds()) as Round[];
   },
-  async nominate(me: string, book: Partial<Book> & { title: string }): Promise<Book> {
-    return unwrap(await client.mutations.nominateBook({ me, book: JSON.stringify({ authors: [], ...book }) })) as Book;
+  /** Lane "vote" lines it up as `me`'s one nomination (the default for tests: rounds need nominations). */
+  async nominate(me: string, book: Partial<Book> & { title: string }, lane: "vote" | "bin" = "vote"): Promise<Book> {
+    return unwrap(
+      await client.mutations.nominateBook({ me, lane, book: JSON.stringify({ authors: [], ...book }) }),
+    ) as Book;
+  },
+  async promote(me: string, bookId: string): Promise<void> {
+    unwrap(await client.mutations.promoteBook({ me, bookId }));
   },
   async removeBook(me: string, bookId: string): Promise<void> {
     unwrap(await client.mutations.removeBook({ me, bookId }));
@@ -60,7 +66,7 @@ export async function cleanupE2E(tag: string): Promise<void> {
       .filter((b) => tagged.has(b.id))
       .map(async (b) => {
         if (b.pickedAt) await api.unpick(b.id).catch(() => {});
-        await api.removeBook(b.nominatedBy, b.id).catch(() => {});
+        await api.removeBook(b.addedBy, b.id).catch(() => {});
       }),
   );
 }

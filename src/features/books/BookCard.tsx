@@ -4,14 +4,15 @@ import { formatAuthors, formatDuration, formatRating } from "@shared/format";
 
 type Props = {
   book: Book;
-  nominatorName?: string;
+  /** Show who added / nominated it (the shelf does; a ballot list needn't). */
+  showWho?: boolean;
   footer?: ReactNode;
   selected?: boolean;
   onClick?: () => void;
   compact?: boolean;
 };
 
-export function BookCard({ book, nominatorName, footer, selected, onClick, compact }: Props) {
+export function BookCard({ book, showWho, footer, selected, onClick, compact }: Props) {
   const Wrapper = onClick ? "button" : "div";
   const length = formatDuration(book.audioSeconds);
   const rating = formatRating(book.rating, book.ratingsCount);
@@ -57,7 +58,14 @@ export function BookCard({ book, nominatorName, footer, selected, onClick, compa
         </div>
         {book.note && <p className="text-sm italic text-fg/80">&ldquo;{book.note}&rdquo;</p>}
         <div className="mt-auto flex items-center justify-between pt-1 text-xs text-muted">
-          <span>{nominatorName ? `nominated by ${nominatorName}` : ""}</span>
+          <span>
+            {showWho &&
+              (book.nominatedBy ? (
+                <span className="text-accent">nominated by {book.nominatedBy}</span>
+              ) : (
+                `added by ${book.addedBy}`
+              ))}
+          </span>
           {book.hardcoverUrl && (
             <a
               href={book.hardcoverUrl}

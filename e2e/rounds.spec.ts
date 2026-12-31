@@ -12,7 +12,7 @@ test("approval, open ballot: three players vote, everyone sees the live tally, a
 }) => {
   const tag = stamp();
   const titles = ["Approval A", "Approval B", "Approval C"].map((t) => `${tag} ${t}`);
-  for (const t of titles) await api.nominate("Alice", { title: t });
+  for (const [i, t] of titles.entries()) await api.nominate(["Alice", "Bob", "Carol"][i]!, { title: t });
   const [alice, bob, carol] = await Promise.all([join(browser, "Alice"), join(browser, "Bob"), join(browser, "Carol")]);
 
   const roundId = await startRound(alice.page, {
@@ -91,7 +91,7 @@ test("approval, open ballot: three players vote, everyone sees the live tally, a
 test("ranked, secret ballot: others' ballots stay hidden until close; results compare methods", async ({ browser }) => {
   const tag = stamp();
   const titles = ["Ranked A", "Ranked B", "Ranked C"].map((t) => `${tag} ${t}`);
-  for (const t of titles) await api.nominate("Bob", { title: t });
+  for (const [i, t] of titles.entries()) await api.nominate(["Alice", "Bob", "Carol"][i]!, { title: t });
   const [alice, bob, carol] = await Promise.all([join(browser, "Alice"), join(browser, "Bob"), join(browser, "Carol")]);
   const roundId = await startRound(bob.page, {
     title: `${tag} ranked`,
@@ -102,29 +102,35 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
   await expect(bob.page.getByText("Ranked choice · secret ballot · open")).toBeVisible();
   await expect(bob.page.getByText("Live tally")).toHaveCount(0);
 
-  // Bob ranks C, A (B unranked); edits the order with the arrows.
+  // Bob ranks C, A, B, then moves B up: C, B, A. A partial ranking is a draft, not a vote.
   await bob.page.getByRole("button", { name: `+ ${titles[2]}` }).click();
+  await expect(bob.page.getByText("Rank 2 more books to cast your ballot")).toBeVisible();
+  await expect(bob.page.getByLabel("Who has voted")).toHaveCount(0);
   await bob.page.getByRole("button", { name: `+ ${titles[0]}` }).click();
+  await expect(bob.page.getByText("Rank 1 more book to cast your ballot")).toBeVisible();
   await bob.page.getByRole("button", { name: `+ ${titles[1]}` }).click();
   const rows = bob.page.locator("ol li");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText(titles[2]!);
+  await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
   await rows.nth(2).getByRole("button", { name: "Move up" }).click();
   await expect(rows.nth(1)).toContainText(titles[1]!);
-  await rows.nth(1).getByRole("button", { name: "Remove from ranking" }).click();
-  await expect(rows).toHaveCount(2);
-  await expect(bob.page.getByRole("button", { name: `+ ${titles[1]}` })).toBeVisible();
+  await expect(rows.nth(2)).toContainText(titles[0]!);
   await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
   await expect(rows.nth(0).getByRole("button", { name: "Move up" })).toBeDisabled();
-  await expect(rows.nth(1).getByRole("button", { name: "Move down" })).toBeDisabled();
+  await expect(rows.nth(2).getByRole("button", { name: "Move down" })).toBeDisabled();
+  // Removing one makes it a draft again; the saved ballot stays complete on the server.
+  await rows.nth(1).getByRole("button", { name: "Remove from ranking" }).click();
+  await expect(bob.page.getByText("Rank 1 more book to cast your ballot")).toBeVisible();
+  await bob.page.getByRole("button", { name: `+ ${titles[1]}` }).click();
+  await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
+  await expect(rows.nth(2)).toContainText(titles[1]!); // order is now C, A, B
 
-  // Alice ranks A, C. Carol ranks A.
+  // Alice ranks A, C, B. Carol ranks A, B, C.
   await alice.page.goto(`/rounds/${roundId}`);
-  await alice.page.getByRole("button", { name: `+ ${titles[0]}` }).click();
-  await alice.page.getByRole("button", { name: `+ ${titles[2]}` }).click();
+  for (const i of [0, 2, 1]) await alice.page.getByRole("button", { name: `+ ${titles[i]}` }).click();
   await expect(alice.page.getByText("Saved. Change it any time")).toBeVisible();
   await carol.page.goto(`/rounds/${roundId}`);
-  await carol.page.getByRole("button", { name: `+ ${titles[0]}` }).click();
+  for (const i of [0, 1, 2]) await carol.page.getByRole("button", { name: `+ ${titles[i]}` }).click();
   await expect(carol.page.getByText("Saved. Change it any time")).toBeVisible();
 
   // Secret: Carol sees who voted but no tally; her own ballot survives a reload.
@@ -133,7 +139,7 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
   await expect(carol.page.getByText("Live tally")).toHaveCount(0);
   await expect(carol.page.getByText("Results")).toHaveCount(0);
   await carol.page.reload();
-  await expect(carol.page.locator("ol li")).toHaveCount(1);
+  await expect(carol.page.locator("ol li")).toHaveCount(3);
   await expect(carol.page.locator("ol li").first()).toContainText(titles[0]!);
 
   // Close from Alice's page: IRV says A (2 first choices of 3 = majority).
@@ -151,6 +157,21 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
   await expect(results.getByText("Condorcet winner")).toBeVisible();
   await expect(results.locator("strong", { hasText: titles[0]! })).toBeVisible();
 
+  // Everyone's ballots, in full: Bob's order was C, A, B; Alice's own card is marked.
+  const ballots = alice.page.getByLabel("Everyone's ballots");
+  const bobCard = ballots.getByTestId("ballot-card").filter({ hasText: "Bob" });
+  for (const [i, t] of [titles[2], titles[0], titles[1]].entries()) {
+    const line = bobCard.locator("ol li").nth(i);
+    await expect(line.locator("span").first()).toHaveText(`${i + 1}.`);
+    await expect(line).toContainText(t!);
+  }
+  await expect(ballots.getByTestId("ballot-card").filter({ hasText: "(you)" })).toContainText("Alice");
+  await expect(ballots.getByTestId("ballot-card").filter({ hasText: "Carol" }).locator("ol li")).toHaveCount(3);
+  // Bob, on his own page, sees the same three ballots once he has caught up.
+  await expect(bob.page.getByLabel("Everyone's ballots").getByTestId("ballot-card")).toHaveCount(3, {
+    timeout: 20_000,
+  });
+
   // Bob, who was mid-edit, sees the close by polling; a late ballot change is refused.
   await expect(bob.page.getByText("We're reading")).toBeVisible({ timeout: 20_000 });
   await expect(bob.page.getByText("Your ballot")).toHaveCount(0);
@@ -160,7 +181,7 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
 test("10 points: the budget is enforced in the UI and the tally sums it", async ({ browser }) => {
   const tag = stamp();
   const titles = ["Points A", "Points B"].map((t) => `${tag} ${t}`);
-  for (const t of titles) await api.nominate("Carol", { title: t });
+  for (const [i, t] of titles.entries()) await api.nominate(["Carol", "Alice"][i]!, { title: t });
   const [alice, carol] = await Promise.all([join(browser, "Alice"), join(browser, "Carol")]);
   const roundId = await startRound(carol.page, {
     title: `${tag} points`,
@@ -203,10 +224,10 @@ test("starting a round needs two books; the creator alone can delete an open rou
   const tag = stamp();
   const [alice, bob] = await Promise.all([join(browser, "Alice"), join(browser, "Bob")]);
   await alice.page.goto("/rounds/new");
-  await expect(alice.page.getByText("Need at least two books on the shelf")).toBeVisible();
+  await expect(alice.page.getByText("Need at least two nominations")).toBeVisible();
   await expect(alice.page.getByRole("button", { name: "Open voting" })).toBeDisabled();
   const a = await api.nominate("Alice", { title: `${tag} Del A` });
-  const b = await api.nominate("Alice", { title: `${tag} Del B` });
+  const b = await api.nominate("Bob", { title: `${tag} Del B` });
   await alice.page.reload();
   await expect(alice.page.getByText("(2 picked)")).toBeVisible();
   await alice.page.locator("section button.card", { hasText: `${tag} Del A` }).click();
@@ -225,6 +246,7 @@ test("starting a round needs two books; the creator alone can delete an open rou
   await expect(bob.page.locator("a.card", { hasText: `${tag} delete me` })).toContainText("voting open");
   await bob.page.goto(`/rounds/${roundId}`);
   await bob.page.getByRole("button", { name: `+ ${tag} Del A` }).click();
+  await bob.page.getByRole("button", { name: `+ ${tag} Del B` }).click();
   await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
 
   alice.page.once("dialog", (d) => void d.accept());
@@ -236,14 +258,14 @@ test("starting a round needs two books; the creator alone can delete an open rou
   await bob.page.goto("/");
   await expect(bob.page.locator("a.card", { hasText: `${tag} delete me` })).toHaveCount(0);
   await api.removeBook("Alice", a.id);
-  await api.removeBook("Alice", b.id);
+  await api.removeBook("Bob", b.id);
   await leave(alice, bob);
 });
 
 test("voting after someone else closed the round is refused with a toast", async ({ browser }) => {
   const tag = stamp();
   const a = await api.nominate("Alice", { title: `${tag} Late A` });
-  const b = await api.nominate("Alice", { title: `${tag} Late B` });
+  const b = await api.nominate("Bob", { title: `${tag} Late B` });
   const alice = await join(browser, "Alice");
   const roundId = await startRound(alice.page, {
     title: `${tag} late`,
@@ -258,7 +280,7 @@ test("voting after someone else closed the round is refused with a toast", async
   await expect(alice.page.getByText("We're reading")).toBeVisible({ timeout: 20_000 });
   await api.unpick(a.id);
   await api.removeBook("Alice", a.id);
-  await api.removeBook("Alice", b.id);
+  await api.removeBook("Bob", b.id);
   await leave(alice);
 });
 

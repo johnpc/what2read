@@ -49,7 +49,7 @@ function PickedBooks() {
               key={b.id}
               book={b}
               compact
-              nominatorName={b.nominatedBy}
+              showWho
               footer={
                 <button className="btn-ghost mt-2 self-end px-2 py-1 text-xs" onClick={() => unpick.mutate(b.id)}>
                   Back to the shelf

@@ -4,6 +4,7 @@ import { useName } from "@/features/access/useName";
 const links = [
   { href: "/", label: "Now" },
   { href: "/nominate", label: "Nominate" },
+  { href: "/explore", label: "Explore" },
   { href: "/history", label: "History" },
 ] as const;
 

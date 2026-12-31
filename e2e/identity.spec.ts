@@ -53,7 +53,7 @@ test("names already seen in the data are offered to a brand-new device", async (
 test("a deep link to a round asks for a name first, then shows the round", async ({ browser }) => {
   const tag = stamp();
   const a = await api.nominate("Alice", { title: `${tag} deep A` });
-  const b = await api.nominate("Alice", { title: `${tag} deep B` });
+  const b = await api.nominate("Bob", { title: `${tag} deep B` });
   const alice = await join(browser, "Alice");
   await alice.page.goto("/rounds/new");
   await alice.page.getByLabel("Round name").fill(`${tag} deep round`);
@@ -73,5 +73,5 @@ test("a deep link to a round asks for a name first, then shows the round", async
   await leave(alice);
   await api.deleteRound("Alice", url.split("/rounds/")[1]!);
   await api.removeBook("Alice", a.id);
-  await api.removeBook("Alice", b.id);
+  await api.removeBook("Bob", b.id);
 });

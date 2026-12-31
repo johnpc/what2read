@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BOOKS_KEY, fetchBooks, nominateBook, removeBook, unpickBook } from "./booksApi";
-import { useIdentity } from "@/features/access/useName";
-import type { Book, BookInput } from "@shared/types";
+import { BOOKS_KEY, fetchBooks, nominateBook, promoteBook, removeBook, unpickBook, withdrawBook } from "./booksApi";
+import { useIdentity, useName } from "@/features/access/useName";
+import type { Book, BookInput, Lane } from "@shared/types";
+import { applyPromote, applyWithdraw, splitShelf } from "./shelfModel";
 
 export function useBooks() {
-  const query = useQuery({ queryKey: BOOKS_KEY, queryFn: fetchBooks, refetchInterval: 30_000 });
+  const { me } = useName();
+  const query = useQuery({ queryKey: BOOKS_KEY, queryFn: fetchBooks, refetchInterval: 60_000 });
   const books = query.data ?? [];
   return {
     books,
-    shelf: books.filter((b) => b.pickedAt === null),
-    picked: books.filter((b) => b.pickedAt !== null),
+    ...splitShelf(books, me),
     isLoading: query.isPending,
     isError: query.isError,
     refetch: query.refetch,
@@ -30,6 +31,7 @@ function useBooksMutation<V>(mutationFn: (v: V) => Promise<unknown>, apply: (lis
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(BOOKS_KEY, ctx.prev);
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: BOOKS_KEY }),
   });
 }
 
@@ -37,9 +39,31 @@ export function useNominateBook() {
   const { me } = useIdentity();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (book: BookInput) => nominateBook(me, book),
-    onSuccess: (row) => qc.setQueryData<Book[]>(BOOKS_KEY, (list) => [row, ...(list ?? [])]),
+    mutationFn: ({ book, lane }: { book: BookInput; lane: Lane }) => nominateBook(me, book, lane),
+    onSuccess: (row) =>
+      qc.setQueryData<Book[]>(BOOKS_KEY, (list) => [
+        row,
+        ...(list ?? []).map((b) =>
+          row.nominatedBy && b.nominatedBy === me && b.pickedAt === null ? { ...b, nominatedBy: null } : b,
+        ),
+      ]),
   });
+}
+
+export function usePromoteBook() {
+  const { me } = useIdentity();
+  return useBooksMutation<string>(
+    (bookId) => promoteBook(me, bookId),
+    (list, bookId) => applyPromote(list, me, bookId),
+  );
+}
+
+export function useWithdrawBook() {
+  const { me } = useIdentity();
+  return useBooksMutation<string>(
+    (bookId) => withdrawBook(me, bookId),
+    (list, bookId) => applyWithdraw(list, bookId),
+  );
 }
 
 export function useRemoveBook() {
@@ -53,6 +77,6 @@ export function useRemoveBook() {
 export function useUnpickBook() {
   return useBooksMutation<string>(
     (bookId) => unpickBook(bookId),
-    (list, bookId) => list.map((b) => (b.id === bookId ? { ...b, pickedAt: null } : b)),
+    (list, bookId) => list.map((b) => (b.id === bookId ? { ...b, pickedAt: null, nominatedBy: null } : b)),
   );
 }

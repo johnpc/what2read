@@ -7,6 +7,7 @@ let ops: Ops;
 let n = 0;
 const A = "John";
 const B = "Josh";
+const C = "Yeon";
 const book = (title: string, extra: Record<string, unknown> = {}) => ({ title, authors: ["X"], ...extra });
 
 beforeEach(() => {
@@ -15,48 +16,101 @@ beforeEach(() => {
   ops = makeOps({ store, now: () => `2026-12-31T00:00:${String(n++).padStart(2, "0")}.000Z`, id: () => `id${n}` });
 });
 
-describe("shelf", () => {
-  it("nominates, lists newest first, stores the nominator", async () => {
+describe("shelf: suggestion bin and one nomination each", () => {
+  it("adds to the bin by default, lists newest first, stores who added", async () => {
     const b1 = await ops.nominateBook(
       A,
       book("Hail Mary", { hardcoverId: 427578, genres: ["Sci-fi"], audioSeconds: 58253 }),
+      "bin",
     );
-    const b2 = await ops.nominateBook(B, JSON.stringify(book("Dune")));
+    const b2 = await ops.nominateBook(B, JSON.stringify(book("Dune")), undefined);
     expect(b1).toMatchObject({
-      nominatedBy: A,
+      addedBy: A,
+      nominatedBy: null,
       hardcoverId: 427578,
       genres: ["Sci-fi"],
       audioSeconds: 58253,
       pickedAt: null,
     });
+    expect(b2.nominatedBy).toBeNull();
     expect((await ops.listBooks()).map((b) => b.id)).toEqual([b2.id, b1.id]);
   });
-  it("refuses blanks, unknown callers, duplicates", async () => {
-    await expect(ops.nominateBook("", book("x"))).rejects.toThrow(/your name/);
-    await expect(ops.nominateBook(A, book(""))).rejects.toThrow(/title/);
-    await expect(ops.nominateBook(A, "[]")).rejects.toThrow(/object/);
-    await ops.nominateBook(A, book("Hail Mary", { hardcoverId: 1 }));
-    await expect(ops.nominateBook(B, book("Hail Mary again", { hardcoverId: 1 }))).rejects.toThrow(
+
+  it("lane vote lines the book up; a second one displaces the first into the bin", async () => {
+    const first = await ops.nominateBook(A, book("First"), "vote");
+    expect(first.nominatedBy).toBe(A);
+    const second = await ops.nominateBook(A, book("Second"), "vote");
+    expect(second.nominatedBy).toBe(A);
+    expect((await store.getBook(first.id))?.nominatedBy).toBeNull();
+    const nominated = (await ops.listBooks()).filter((b) => b.nominatedBy === A);
+    expect(nominated.map((b) => b.title)).toEqual(["Second"]);
+  });
+
+  it("promote takes a bin book into my slot, never someone else's nomination", async () => {
+    const mine = await ops.nominateBook(A, book("Mine"), "vote");
+    const bin = await ops.nominateBook(B, book("Bin"), "bin");
+    const promoted = await ops.promoteBook(A, bin.id);
+    expect(promoted.nominatedBy).toBe(A);
+    expect((await store.getBook(mine.id))?.nominatedBy).toBeNull();
+    expect(await ops.promoteBook(A, bin.id)).toMatchObject({ nominatedBy: A }); // idempotent
+    await expect(ops.promoteBook(B, bin.id)).rejects.toThrow(/John already has that lined up/);
+    await expect(ops.promoteBook(B, "zzz")).rejects.toThrow(/no such book/);
+  });
+
+  it("withdraw returns my nomination to the bin; only mine", async () => {
+    const mine = await ops.nominateBook(A, book("Mine"), "vote");
+    await expect(ops.withdrawBook(B, mine.id)).rejects.toThrow(/isn't your nomination/);
+    expect((await ops.withdrawBook(A, mine.id)).nominatedBy).toBeNull();
+    await expect(ops.withdrawBook(A, "zzz")).rejects.toThrow(/no such book/);
+  });
+
+  it("refuses blanks, unknown callers, duplicates (unless the earlier copy was picked)", async () => {
+    await expect(ops.nominateBook("", book("x"), "bin")).rejects.toThrow(/your name/);
+    await expect(ops.nominateBook(A, book(""), "bin")).rejects.toThrow(/title/);
+    await expect(ops.nominateBook(A, "[]", "bin")).rejects.toThrow(/object/);
+    const b = await ops.nominateBook(A, book("Hail Mary", { hardcoverId: 1 }), "bin");
+    await expect(ops.nominateBook(B, book("Hail Mary again", { hardcoverId: 1 }), "bin")).rejects.toThrow(
       /already on the shelf/,
     );
+    await store.putBook({ ...b, pickedAt: "t" });
+    await expect(ops.nominateBook(B, book("Hail Mary again", { hardcoverId: 1 }), "bin")).resolves.toBeTruthy();
   });
+
   it("trims and caps text", async () => {
-    const b = await ops.nominateBook(`  ${"J".repeat(50)} `, book(" T ", { note: "n".repeat(600), description: 5 }));
-    expect(b.nominatedBy).toHaveLength(40);
+    const b = await ops.nominateBook(
+      `  ${"J".repeat(50)} `,
+      book(" T ", { note: "n".repeat(600), description: 5 }),
+      "bin",
+    );
+    expect(b.addedBy).toHaveLength(40);
     expect(b.title).toBe("T");
     expect(b.note).toHaveLength(500);
     expect(b.description).toBe("");
   });
-  it("only the nominator removes an unpicked book that is not in an open round", async () => {
-    const b1 = await ops.nominateBook(A, book("One"));
-    const b2 = await ops.nominateBook(A, book("Two"));
-    await expect(ops.removeBook(B, b1.id)).rejects.toThrow(/only the nominator/);
+
+  it("remove: only who added it, not while someone else has it lined up, not in an open round", async () => {
+    const b1 = await ops.nominateBook(A, book("One"), "bin");
+    const b2 = await ops.nominateBook(B, book("Two"), "vote");
+    await expect(ops.removeBook(B, b1.id)).rejects.toThrow(/only the person who added/);
     await expect(ops.removeBook(A, "nope")).rejects.toThrow(/no such book/);
+    await ops.promoteBook(C, b1.id);
+    await expect(ops.removeBook(A, b1.id)).rejects.toThrow(/Yeon has it lined up/);
     await ops.createRound(A, "r", "approval", true, [b1.id, b2.id]);
-    await expect(ops.removeBook(A, b1.id)).rejects.toThrow(/still open/);
-    const b3 = await ops.nominateBook(A, book("Three"));
+    await ops.withdrawBook(C, b1.id).catch(() => {});
+    await expect(ops.removeBook(B, b2.id)).rejects.toThrow(/still open/);
+    const b3 = await ops.nominateBook(A, book("Three"), "bin");
     expect(await ops.removeBook(A, b3.id)).toBe(true);
     expect(await store.getBook(b3.id)).toBeNull();
+  });
+
+  it("a nomination inside an open vote cannot be withdrawn or displaced", async () => {
+    const mine = await ops.nominateBook(A, book("Mine"), "vote");
+    const other = await ops.nominateBook(B, book("Other"), "vote");
+    await ops.createRound(A, "r", "approval", true, [mine.id, other.id]);
+    await expect(ops.withdrawBook(A, mine.id)).rejects.toThrow(/in a vote right now/);
+    await expect(ops.nominateBook(A, book("Another"), "vote")).rejects.toThrow(/in a vote right now/);
+    const bin = await ops.nominateBook(C, book("Bin"), "bin");
+    await expect(ops.promoteBook(A, bin.id)).rejects.toThrow(/in a vote right now/);
   });
 });
 
@@ -64,14 +118,21 @@ describe("rounds", () => {
   let ids: string[];
   beforeEach(async () => {
     ids = [];
-    for (const t of ["One", "Two", "Three"]) ids.push((await ops.nominateBook(A, book(t))).id);
+    for (const [who, t] of [
+      [A, "One"],
+      [B, "Two"],
+      [C, "Three"],
+    ] as const)
+      ids.push((await ops.nominateBook(who, book(t), "vote")).id);
   });
 
-  it("creates with validation", async () => {
+  it("creates with validation; only nominations may be in a round", async () => {
     await expect(ops.createRound(A, "r", "ranked", true, [ids[0]!])).rejects.toThrow(/at least 2/);
     await expect(ops.createRound(A, "r", "bogus", true, ids)).rejects.toThrow(/unknown voting method/);
     await expect(ops.createRound(A, "r", "ranked", true, [ids[0]!, "zzz"])).rejects.toThrow(/must exist/);
     await expect(ops.createRound(A, "", "ranked", true, ids)).rejects.toThrow(/round name/);
+    const bin = await ops.nominateBook(A, book("Bin"), "bin");
+    await expect(ops.createRound(A, "r", "ranked", true, [ids[0]!, bin.id])).rejects.toThrow(/suggestion bin/);
     const id = await ops.createRound(A, "Night", "ranked", true, [...ids, ids[0]!]);
     const rounds = await ops.listRounds();
     expect(rounds[0]).toMatchObject({
@@ -85,12 +146,13 @@ describe("rounds", () => {
     });
   });
 
-  it("secret rounds hide others' ballots until closed; closing picks the book", async () => {
+  it("ranked ballots must rank every book; secret rounds hide others until closed; closing picks", async () => {
     const r = await ops.createRound(A, "Night", "ranked", true, ids);
+    await expect(ops.castBallot(A, r, { ranking: [ids[0], ids[2]] })).rejects.toThrow(/rank every book/);
     await ops.castBallot(A, r, { ranking: [ids[0], ids[2], ids[1]] });
-    await ops.castBallot(B, r, JSON.stringify({ ranking: [ids[1], ids[0]] }));
+    await ops.castBallot(B, r, JSON.stringify({ ranking: [ids[1], ids[0], ids[2]] }));
     await expect(ops.castBallot(B, r, { approved: [ids[0]] })).rejects.toThrow(/ranking/);
-    await expect(ops.castBallot(B, r, { ranking: ["zzz"] })).rejects.toThrow(/not in this round/);
+    await expect(ops.castBallot(B, r, { ranking: ["zzz", ids[0], ids[1]] })).rejects.toThrow(/not in this round/);
     await expect(ops.castBallot(B, "nope", { ranking: [] })).rejects.toThrow(/no such round/);
 
     const asB = await ops.roundDetail(B, r);
@@ -105,12 +167,16 @@ describe("rounds", () => {
     expect(after.ballots).toHaveLength(2);
     expect((await store.getBook(ids[0]!))?.pickedAt).not.toBeNull();
 
-    await expect(ops.castBallot(A, r, { ranking: [ids[1]] })).rejects.toThrow(/closed/);
+    await expect(ops.castBallot(A, r, { ranking: ids })).rejects.toThrow(/closed/);
     await expect(ops.closeRound(r, ids[1]!)).rejects.toThrow(/closed/);
     await expect(ops.createRound(A, "again", "approval", false, ids)).rejects.toThrow(/unpicked/);
 
+    // After the vote, the picked book's nominator is free to line up something new.
+    const fresh = await ops.nominateBook(A, book("Next"), "vote");
+    expect(fresh.nominatedBy).toBe(A);
+
     expect(await ops.unpickBook(ids[0]!)).toBe(true);
-    expect((await store.getBook(ids[0]!))?.pickedAt).toBeNull();
+    expect(await store.getBook(ids[0]!)).toMatchObject({ pickedAt: null, nominatedBy: null });
     await expect(ops.unpickBook("zzz")).rejects.toThrow(/no such book/);
   });
 
