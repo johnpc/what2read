@@ -71,9 +71,40 @@ export function bookFromInput(input: unknown, me: string, id: string, now: strin
   };
 }
 
+/**
+ * Rows written before the one-nomination model (2026-12-31) have `nominatedBy` = the person who
+ * added the book and no `addedBy`. They become suggestion-bin entries added by that person; the
+ * nominator can line one up again. Returns null when the row is already current.
+ */
+export function migrateLegacyBook(raw: Book | (Omit<Book, "addedBy"> & { addedBy?: unknown })): Book | null {
+  if (typeof raw.addedBy === "string" && raw.addedBy.length > 0) return null;
+  const legacyNominator = typeof raw.nominatedBy === "string" && raw.nominatedBy ? raw.nominatedBy : "Someone";
+  return { ...(raw as Book), addedBy: legacyNominator, nominatedBy: null };
+}
+
 export function makeOps({ store, now = () => new Date().toISOString(), id = () => crypto.randomUUID() }: Deps) {
   const byNewest = <T extends { createdAt: string }>(list: T[]): T[] =>
     [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  /** Read every book, migrating (and persisting) legacy rows on the way. */
+  const allBooks = async (): Promise<Book[]> => {
+    const books = await store.listBooks();
+    return Promise.all(
+      books.map(async (b) => {
+        const migrated = migrateLegacyBook(b);
+        if (!migrated) return b;
+        await store.putBook(migrated);
+        return migrated;
+      }),
+    );
+  };
+  const oneBook = async (bookId: string): Promise<Book | null> => {
+    const b = await store.getBook(bookId);
+    if (!b) return null;
+    const migrated = migrateLegacyBook(b);
+    if (migrated) await store.putBook(migrated);
+    return migrated ?? b;
+  };
 
   const openRound = async (roundId: string): Promise<Round> => {
     const round = (await store.getRound(roundId)) ?? fail("no such round");
@@ -94,7 +125,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
 
   return {
     async listBooks(): Promise<Book[]> {
-      return byNewest(await store.listBooks());
+      return byNewest(await allBooks());
     },
 
     /**
@@ -104,7 +135,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     async nominateBook(meRaw: unknown, input: unknown, laneRaw: unknown): Promise<Book> {
       const me = member(meRaw);
       const book = bookFromInput(input, me, id(), now());
-      const books = await store.listBooks();
+      const books = await allBooks();
       if (book.hardcoverId !== null) {
         const dup = books.find((b) => b.hardcoverId === book.hardcoverId && b.pickedAt === null);
         if (dup) fail(`"${dup.title}" is already on the shelf`);
@@ -120,7 +151,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     /** Make a shelf book your nomination for the next vote (your previous one goes back to the bin). */
     async promoteBook(meRaw: unknown, bookId: unknown): Promise<Book> {
       const me = member(meRaw);
-      const books = await store.listBooks();
+      const books = await allBooks();
       const book = books.find((b) => b.id === String(bookId)) ?? fail("no such book");
       if (book.pickedAt !== null) fail("that book has already been picked");
       if (book.nominatedBy === me) return book;
@@ -134,7 +165,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     /** Take your nomination back into the suggestion bin. */
     async withdrawBook(meRaw: unknown, bookId: unknown): Promise<Book> {
       const me = member(meRaw);
-      const book = (await store.getBook(String(bookId))) ?? fail("no such book");
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
       if (book.nominatedBy !== me) fail("that isn't your nomination");
       if (await inOpenRound(book.id)) fail("that book is in a vote right now; wait for it to close");
       const next = { ...book, nominatedBy: null };
@@ -144,7 +175,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
 
     async removeBook(meRaw: unknown, bookId: unknown): Promise<boolean> {
       const me = member(meRaw);
-      const book = (await store.getBook(String(bookId))) ?? fail("no such book");
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
       if (book.addedBy !== me || book.pickedAt !== null) fail("only the person who added a book can remove it");
       if (book.nominatedBy !== null && book.nominatedBy !== me)
         fail(`${book.nominatedBy} has it lined up for the vote; it stays until they withdraw it`);
@@ -154,7 +185,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     },
 
     async unpickBook(bookId: unknown): Promise<boolean> {
-      const book = (await store.getBook(String(bookId))) ?? fail("no such book");
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
       // Back to the suggestion bin: whoever nominated it last time may have moved on.
       if (book.pickedAt !== null) await store.putBook({ ...book, pickedAt: null, nominatedBy: null });
       return true;
@@ -188,7 +219,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       if (!METHODS_LIST.includes(method as VotingMethod)) fail("unknown voting method");
       const ids = [...new Set(strs(bookIds, 200))];
       if (ids.length < 2) fail("a round needs at least 2 books");
-      const books = await store.listBooks();
+      const books = await allBooks();
       for (const bid of ids) {
         const book = books.find((b) => b.id === bid) ?? fail("every book in a round must exist and be unpicked");
         if (book.pickedAt !== null) fail("every book in a round must exist and be unpicked");
@@ -237,7 +268,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       if (!round.bookIds.includes(winner)) fail("winner is not in this round");
       const t = now();
       await store.putRound({ ...round, status: "closed", closedAt: t, winnerBookId: winner });
-      const book = await store.getBook(winner);
+      const book = await oneBook(winner);
       if (book && book.pickedAt === null) await store.putBook({ ...book, pickedAt: t });
       return true;
     },

@@ -205,3 +205,40 @@ describe("rounds", () => {
     await expect(ops.deleteRound(A, r2)).rejects.toThrow(/open round/);
   });
 });
+
+describe("legacy rows (before the one-nomination model)", () => {
+  it("become bin entries added by their old nominator, persisted once, and the API never 500s", async () => {
+    const legacy = {
+      id: "old1",
+      hardcoverId: 1,
+      title: "Old",
+      authors: [],
+      description: "",
+      coverUrl: null,
+      hardcoverUrl: null,
+      releaseYear: null,
+      pages: null,
+      rating: null,
+      ratingsCount: null,
+      genres: [],
+      hasAudiobook: false,
+      audioSeconds: null,
+      narrators: [],
+      note: "",
+      nominatedBy: "John",
+      pickedAt: null,
+      createdAt: "2026-12-31T00:00:00.000Z",
+    } as unknown as import("../../../shared/types").Book;
+    store.books.set("old1", legacy);
+    const [b] = await ops.listBooks();
+    expect(b).toMatchObject({ id: "old1", addedBy: "John", nominatedBy: null });
+    expect(store.books.get("old1")).toMatchObject({ addedBy: "John", nominatedBy: null });
+    // John can line it up again, and remove it as the one who added it.
+    expect((await ops.promoteBook("John", "old1")).nominatedBy).toBe("John");
+    await ops.withdrawBook("John", "old1");
+    expect(await ops.removeBook("John", "old1")).toBe(true);
+    // A row with neither field still reads.
+    store.books.set("old2", { ...legacy, id: "old2", nominatedBy: null } as never);
+    expect((await ops.listBooks())[0]).toMatchObject({ addedBy: "Someone", nominatedBy: null });
+  });
+});
