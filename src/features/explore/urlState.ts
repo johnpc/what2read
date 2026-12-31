@@ -12,7 +12,7 @@ const KEYS: (keyof FilterForm)[] = [
 ];
 
 /** Section + filters live in the URL, so Back from the nomination form (or a shared link) restores them. */
-export function readExploreUrl(params: URLSearchParams): { section: Section; form: FilterForm } {
+export function readExploreUrl(params: URLSearchParams): { section: Section; form: FilterForm; q: string } {
   const s = params.get("section");
   const form: FilterForm = { ...EMPTY_FILTERS };
   for (const k of KEYS) {
@@ -21,11 +21,12 @@ export function readExploreUrl(params: URLSearchParams): { section: Section; for
     if (k === "audiobookOnly") form.audiobookOnly = v === "1";
     else form[k] = v;
   }
-  return { section: isSection(s) ? s : "trending", form };
+  return { section: isSection(s) ? s : "trending", form, q: params.get("q") ?? "" };
 }
 
-export function writeExploreUrl(section: Section, form: FilterForm): URLSearchParams {
+export function writeExploreUrl(section: Section, form: FilterForm, q = ""): URLSearchParams {
   const p = new URLSearchParams();
+  if (q.trim()) p.set("q", q);
   if (section !== "trending") p.set("section", section);
   for (const k of KEYS) {
     const v = form[k];

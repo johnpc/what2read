@@ -10,7 +10,7 @@ import {
 import type { BookDetail, SearchHit } from "../../../shared/types";
 
 const URL = "https://api.hardcover.app/v1/graphql";
-const PER_PAGE = 8;
+const PER_PAGE = 16;
 /** Hardcover allows 60 requests a minute per token; a search costs two. */
 const CACHE_TTL_MS = 10 * 60_000;
 const BUDGET_PER_MINUTE = 50;

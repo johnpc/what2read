@@ -44,8 +44,22 @@ test("Explore: sections load, filters hold, Nominate pre-fills the form from Har
   await expect(page.getByLabel("Title")).toHaveValue(title);
   await expect(page.getByRole("button", { name: "Add to the suggestion bin" })).toBeVisible();
 
-  // Clear filters empties the badge; sections stay usable; empty state shows for impossible filters.
+  // Search: typing switches the page to Hardcover results; the same filters apply; URL keeps it.
   await page.goBack();
+  await page.getByLabel("Search books").fill("andy weir");
+  await expect(page.getByRole("heading", { name: "Search: “andy weir”" })).toBeVisible({ timeout: 30_000 });
+  await expect(hits.first()).toBeVisible({ timeout: 30_000 });
+  await expect(hits.filter({ hasText: "Project Hail Mary" }).first()).toBeVisible();
+  await expect(page).toHaveURL(/q=andy\+weir|q=andy%20weir/);
+  for (const t of await hits.locator(".chip", { hasText: "🎧" }).allTextContents()) {
+    const h = Number(/(\d+)h/.exec(t)?.[1] ?? 0);
+    expect(h).toBeGreaterThanOrEqual(10);
+    expect(h).toBeLessThanOrEqual(20);
+  }
+  await page.getByLabel("Search books").fill("");
+  await expect(page.getByRole("heading", { name: "Highest rated" })).toBeVisible();
+
+  // Clear filters empties the badge; sections stay usable; empty state shows for impossible filters.
   await page.getByRole("button", { name: /Clear filters/ }).click();
   await expect(page.getByRole("button", { name: "Clear filters", exact: true })).toBeDisabled();
   await page.getByLabel("Audiobook ≥ hours").fill("900");

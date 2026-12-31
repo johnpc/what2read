@@ -17,9 +17,9 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
   else goes in the **suggestion bin** for the group to consider now or later; anyone can line a
   bin book up as their own nomination. Lining up a second book asks first and sends the previous
   one back to the bin. Nominations inside an open vote are locked until it closes.
-- **Explore** — Hardcover's trending, new releases, hot this year, most read, most rated and
-  highest rated, filtered by genre, audiobook length, pages and year; one tap pre-fills the
-  nomination form.
+- **Explore** — search Hardcover, or browse trending, new releases, hot this year, most read,
+  most rated and highest rated; filter any of it by genre, audiobook length, pages and year.
+  One tap pre-fills the nomination form.
 - **Live** — every nomination, vote, close and delete reaches every open tab within a second
   (AppSync subscriptions); nobody refreshes.
 - **Rounds** — start a vote over the shelf (or a subset). Choose the method:

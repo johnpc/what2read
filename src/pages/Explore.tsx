@@ -9,6 +9,8 @@ import { toExploreFilters, type FilterForm } from "@/features/explore/filters";
 import { readExploreUrl, writeExploreUrl } from "@/features/explore/urlState";
 import { useBooks } from "@/features/books/useBooks";
 import { useDebounced } from "@/lib/useDebounced";
+import { useBookSearch } from "@/features/hardcover/useHardcover";
+import { matchesFilters } from "@shared/explore";
 
 export function ExplorePage() {
   return (
@@ -21,11 +23,17 @@ export function ExplorePage() {
 function Explore() {
   // Section and filters live in the URL: Back from a nomination (or a shared link) restores them.
   const [params, setParams] = useSearchParams();
-  const { section, form } = readExploreUrl(params);
-  const setSection = (s: Section): void => setParams(writeExploreUrl(s, form), { replace: true });
-  const setForm = (f: FilterForm): void => setParams(writeExploreUrl(section, f), { replace: true });
+  const { section, form, q } = readExploreUrl(params);
+  const setSection = (s: Section): void => setParams(writeExploreUrl(s, form, q), { replace: true });
+  const setForm = (f: FilterForm): void => setParams(writeExploreUrl(section, f, q), { replace: true });
+  const setQ = (next: string): void => setParams(writeExploreUrl(section, form, next), { replace: true });
   const filters = toExploreFilters(useDebounced(form, 400));
-  const hits = useExplore(section, filters);
+  const debouncedQ = useDebounced(q, 350).trim();
+  const searching = debouncedQ.length >= 2;
+  const sectionHits = useExplore(section, filters);
+  const search = useBookSearch(searching ? debouncedQ : "");
+  // Search results get the same filters, applied here (the search op doesn't take them).
+  const hits = searching ? { ...search, data: search.data?.filter((h) => matchesFilters(h, filters)) } : sectionHits;
   const { books } = useBooks();
   const onShelf = new Set(books.filter((b) => b.pickedAt === null).map((b) => b.hardcoverId));
 
@@ -37,6 +45,13 @@ function Explore() {
           Ideas from Hardcover for the next nomination. Filter by genre, audiobook length, pages, year.
         </p>
       </div>
+      <input
+        className="input text-lg"
+        placeholder="Search Hardcover… title or author (or browse the sections below)"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        aria-label="Search books"
+      />
       <ExploreFiltersBar value={form} onChange={setForm} />
       <nav className="flex flex-wrap gap-2" aria-label="Sections">
         {SECTIONS.map((s) => (
@@ -52,15 +67,19 @@ function Explore() {
         ))}
       </nav>
       <section>
-        <h2 className="text-xl font-bold">{SECTION_INFO[section].title}</h2>
-        <p className="mb-3 text-sm text-muted">{SECTION_INFO[section].blurb}</p>
+        <h2 className="text-xl font-bold">{searching ? `Search: “${debouncedQ}”` : SECTION_INFO[section].title}</h2>
+        <p className="mb-3 text-sm text-muted">
+          {searching ? "Hardcover search results, with your filters applied." : SECTION_INFO[section].blurb}
+        </p>
         <LoadState
           isLoading={hits.isPending}
           isError={hits.isError}
           onRetry={() => void hits.refetch()}
           isEmpty={(hits.data ?? []).length === 0}
-          emptyTitle="Nothing matches those filters"
-          emptyHint="Loosen a filter or try another section."
+          emptyTitle={searching ? "No results match" : "Nothing matches those filters"}
+          emptyHint={
+            searching ? "Try another spelling, or loosen a filter." : "Loosen a filter or try another section."
+          }
         >
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(hits.data ?? []).map((h) => (

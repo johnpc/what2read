@@ -130,3 +130,8 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   2.0.0), so `npm ci` fails in Amplify's build. Fix: run `npm install` a second time over the
   installed tree (records most), graft the rest from a sibling lock (yall). `npm run check:lock`
   guards it; it runs first in `quality`.
+- 2026-12-31 **Production outage, ~20 min**: renaming `nominatedBy` → `addedBy` + nullable
+  `nominatedBy` shipped without migrating rows John had already created; `listBooks` then failed
+  on the non-null `addedBy` for everyone. Fix: `migrateLegacyBook` runs on every read and persists
+  the migrated row. Rule: any change to a stored shape ships with a read-time migration in `ops.ts`
+  (there are no SQL migrations here) and a unit test with a legacy row.
