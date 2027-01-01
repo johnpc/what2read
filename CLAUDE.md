@@ -69,6 +69,9 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   (`src/lib/live.ts`) subscribes to `ChangeEvent.onCreate` and invalidates `books` / `rounds` /
   `["rounds", id]`. Polling (60 s / 30 s) is only a safety net. `a.handler.custom` subscriptions
   are NOT allowed with guest auth, which is why it's a model.
+- **Every DynamoDB read is `ConsistentRead: true`** (`dynamo.ts`). Live updates make tabs
+  refetch the instant a write is announced; an eventually-consistent scan can miss that write and
+  the tab then looks stale until the next poll (flaked the e2e suite on 2027-01-01).
 - Mutations invalidate on **settle**, not just success: a failed optimistic write's rollback can
   itself be stale (the round closed under you) and must be replaced by a refetch.
 - **Reading state**: a picked book is "We're reading" until `setDone`; `finishedBy[]` per person

@@ -17,7 +17,11 @@ const need = (name: string): string => {
   return v;
 };
 
-/** Tables are small (a club's worth of books); lists are scans, ballots a query by round. */
+/**
+ * Tables are small (a club's worth of books); lists are scans, ballots a query by round. Every
+ * read is strongly consistent: live updates make tabs refetch the instant a write is announced,
+ * and an eventually-consistent scan can still miss that write (seen in the e2e suite).
+ */
 export class DynamoStore implements Store {
   private db = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
     marshallOptions: { removeUndefinedValues: true },
@@ -30,7 +34,7 @@ export class DynamoStore implements Store {
     const out: T[] = [];
     let ExclusiveStartKey: Record<string, unknown> | undefined;
     do {
-      const page = await this.db.send(new ScanCommand({ TableName, ExclusiveStartKey }));
+      const page = await this.db.send(new ScanCommand({ TableName, ExclusiveStartKey, ConsistentRead: true }));
       out.push(...((page.Items ?? []) as T[]));
       ExclusiveStartKey = page.LastEvaluatedKey;
     } while (ExclusiveStartKey);
@@ -39,7 +43,7 @@ export class DynamoStore implements Store {
 
   listBooks = (): Promise<Book[]> => this.scan<Book>(this.books);
   async getBook(id: string): Promise<Book | null> {
-    const r = await this.db.send(new GetCommand({ TableName: this.books, Key: { id } }));
+    const r = await this.db.send(new GetCommand({ TableName: this.books, Key: { id }, ConsistentRead: true }));
     return (r.Item as Book | undefined) ?? null;
   }
   async putBook(book: Book): Promise<void> {
@@ -51,7 +55,7 @@ export class DynamoStore implements Store {
 
   listRounds = (): Promise<Round[]> => this.scan<Round>(this.rounds);
   async getRound(id: string): Promise<Round | null> {
-    const r = await this.db.send(new GetCommand({ TableName: this.rounds, Key: { id } }));
+    const r = await this.db.send(new GetCommand({ TableName: this.rounds, Key: { id }, ConsistentRead: true }));
     return (r.Item as Round | undefined) ?? null;
   }
   async putRound(round: Round): Promise<void> {
@@ -67,6 +71,7 @@ export class DynamoStore implements Store {
         TableName: this.ballots,
         KeyConditionExpression: "roundId = :r",
         ExpressionAttributeValues: { ":r": roundId },
+        ConsistentRead: true,
       }),
     );
     return (r.Items ?? []) as Ballot[];
