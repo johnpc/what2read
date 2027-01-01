@@ -1,8 +1,11 @@
 import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/data";
 import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtime";
-import { env } from "$amplify/env/api";
 import type { Schema } from "../../data/resource";
+
+// The generated `$amplify/env/api` module only exists after a sandbox/pipeline synth, so CI's
+// typecheck can't see it; the same variables are on process.env at runtime.
+const env = process.env as unknown as Parameters<typeof getAmplifyDataClientConfig>[0];
 
 let client: ReturnType<typeof generateClient<Schema>> | undefined;
 
