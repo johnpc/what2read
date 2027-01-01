@@ -26,7 +26,7 @@ export async function leave(...players: Player[]): Promise<void> {
   for (const p of players) await p.context.close();
 }
 
-/** Add a book by hand through the UI, into the suggestion bin (default) or as the nomination. */
+/** Add a book by hand through the UI, as a suggestion (default) or as the nomination. */
 export async function nominateManual(
   page: Page,
   title: string,
@@ -37,8 +37,8 @@ export async function nominateManual(
   await page.locator("form input").first().fill(title);
   await page.getByPlaceholder("Comma-separated").fill(opts.authors ?? "Test Author");
   if (opts.note) await page.getByPlaceholder("Pitch it in a sentence").fill(opts.note);
-  if (opts.lane === "vote") await page.getByRole("button", { name: /^Line up for the vote/ }).click();
-  else await page.getByRole("button", { name: "Add to the suggestion bin" }).click();
+  if (opts.lane === "vote") await page.getByRole("button", { name: /^Nominate/ }).click();
+  else await page.getByRole("button", { name: "Suggest", exact: true }).click();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }
 

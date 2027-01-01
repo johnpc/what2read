@@ -5,7 +5,6 @@ import { Avatar } from "./Avatar";
 const links = [
   { href: "/", label: "Now", icon: "●" },
   { href: "/explore", label: "Explore", icon: "⌕" },
-  { href: "/nominate", label: "Nominate", icon: "+" },
   { href: "/history", label: "History", icon: "◷" },
 ] as const;
 

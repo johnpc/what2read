@@ -13,7 +13,7 @@ import { formatDuration } from "@shared/format";
 import type { Book } from "@shared/types";
 import { useRounds } from "@/features/rounds/useRounds";
 
-/** The shelf: your slot as the hero, everyone's nominations, and the suggestion bin. */
+/** The shelf: your nomination as the hero, everyone else's nominations, and the suggestions. */
 export function Shelf() {
   const { nominations, bin, mine, isLoading, isError, refetch } = useBooks();
   const { open } = useRounds();
@@ -35,10 +35,10 @@ export function Shelf() {
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4">
-        <SlotHero mine={mine} locked={mineLocked} onWithdraw={() => mine && withdraw.mutate(mine.id)} />
+        <SlotHero mine={mine} me={me} locked={mineLocked} onWithdraw={() => mine && withdraw.mutate(mine.id)} />
         <div className="flex items-baseline justify-between">
           <h2 className="text-xl font-bold">
-            Lined up for the next vote <span className="text-muted">({nominations.length})</span>
+            Nominations <span className="text-muted">({nominations.length})</span>
           </h2>
           {balance.withLength > 0 && (
             <p className="text-xs text-muted" data-testid="length-balance">
@@ -57,8 +57,8 @@ export function Shelf() {
           empty={
             <EmptyState
               kind="shelf"
-              title={mine ? "Just you so far" : "Nobody has lined up a book yet"}
-              hint="Each person gets one nomination per vote. Share the link and get the others in."
+              title={mine ? "Just you so far" : "No nominations yet"}
+              hint="Each person nominates one book per vote. Share the link and get the others in."
             />
           }
         >
@@ -73,15 +73,14 @@ export function Shelf() {
       <section>
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="text-xl font-bold">
-            Suggestion bin <span className="text-muted">({bin.length})</span>
+            Suggestions <span className="text-muted">({bin.length})</span>
           </h2>
           <Link to="/explore" className="text-sm text-muted underline">
             Find ideas in Explore
           </Link>
         </div>
         <p className="mb-3 text-sm text-muted">
-          Soft suggestions for everyone to consider, now or for a future vote. Anyone can line one up as their
-          nomination.
+          Books anyone thinks the club should consider, now or later. Anyone can nominate one of them.
         </p>
         <LoadState
           isLoading={isLoading}
@@ -91,11 +90,11 @@ export function Shelf() {
           empty={
             <EmptyState
               kind="bin"
-              title="The bin is empty"
-              hint="Add books you'd like the group to keep in mind."
+              title="No suggestions yet"
+              hint="Suggest books you'd like the group to keep in mind."
               action={
-                <Link to="/nominate" className="btn-ghost">
-                  Suggest a book
+                <Link to="/explore" className="btn-ghost">
+                  Find a book to suggest
                 </Link>
               }
             />

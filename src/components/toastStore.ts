@@ -18,7 +18,7 @@ export const useToastStore = {
       state.toasts = [...state.toasts, { id: state.nextId++, message, tone: "error" }];
       emit();
     },
-    /** Neutral: a quiet confirmation ("Lined up", "Vote saved"). */
+    /** Neutral: a quiet confirmation ("Nominated", "Vote saved"). */
     ok(message: string): void {
       state.toasts = [...state.toasts, { id: state.nextId++, message, tone: "ok" }];
       emit();

@@ -1,11 +1,17 @@
-import { Link } from "react-router";
-import type { SearchHit } from "@shared/types";
+import type { Book, SearchHit } from "@shared/types";
 import { formatAuthors, formatDuration, formatRating } from "@shared/format";
 
-type Props = { hit: SearchHit; onShelf: boolean };
+type Props = {
+  hit: SearchHit;
+  /** The shelf row for this Hardcover book, when it's already there. */
+  onShelf: Book | null;
+  busy: boolean;
+  onSuggest: () => void;
+  onNominate: () => void;
+};
 
-/** One Explore result; "Nominate" opens the nomination form pre-filled from Hardcover. */
-export function HitCard({ hit, onShelf }: Props) {
+/** One Explore result with the two ways in: Suggest (the pile) or Nominate (your one slot). */
+export function HitCard({ hit, onShelf, busy, onSuggest, onNominate }: Props) {
   const length = formatDuration(hit.audioSeconds);
   const rating = formatRating(hit.rating, hit.ratingsCount);
   return (
@@ -35,7 +41,7 @@ export function HitCard({ hit, onShelf }: Props) {
             </span>
           ))}
         </div>
-        <div className="mt-auto flex items-center justify-between pt-1 text-xs">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs">
           <a
             href={`https://hardcover.app/books?q=${encodeURIComponent(hit.title)}`}
             target="_blank"
@@ -45,11 +51,18 @@ export function HitCard({ hit, onShelf }: Props) {
             Hardcover ↗
           </a>
           {onShelf ? (
-            <span className="text-muted">on the shelf</span>
+            <span className="text-muted" data-testid="hit-state">
+              {onShelf.nominatedBy ? `nominated by ${onShelf.nominatedBy}` : onShelf.pickedAt ? "read it" : "suggested"}
+            </span>
           ) : (
-            <Link to={`/nominate?hardcoverId=${hit.hardcoverId}`} className="btn-primary px-3 py-1 text-xs">
-              Nominate
-            </Link>
+            <span className="flex gap-1.5">
+              <button type="button" className="btn-ghost px-2.5 py-1 text-xs" disabled={busy} onClick={onSuggest}>
+                Suggest
+              </button>
+              <button type="button" className="btn-primary px-2.5 py-1 text-xs" disabled={busy} onClick={onNominate}>
+                {busy ? "…" : "Nominate"}
+              </button>
+            </span>
           )}
         </div>
       </div>

@@ -31,12 +31,12 @@ export function ReplaceSheet({ current, next, onConfirm, onCancel }: Props) {
         <h2 id="replace-title" className="text-lg font-semibold">
           Swap your nomination?
         </h2>
-        <p className="mt-1 text-sm text-muted">One book each. The one you swap out goes back to the suggestion bin.</p>
+        <p className="mt-1 text-sm text-muted">One nomination each. The one you swap out goes back to suggestions.</p>
         <div className="mt-4 flex items-center justify-center gap-4">
           <div className="flex flex-col items-center gap-1 text-center">
             <Cover url={current.coverUrl} title={current.title} />
             <span className="max-w-28 truncate text-xs text-muted">{current.title}</span>
-            <span className="text-[10px] uppercase tracking-wide text-muted">to the bin</span>
+            <span className="text-[10px] uppercase tracking-wide text-muted">to suggestions</span>
           </div>
           <span className="text-2xl text-muted">→</span>
           <div className="flex flex-col items-center gap-1 text-center">

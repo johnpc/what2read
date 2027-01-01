@@ -19,5 +19,8 @@ describe("theme", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     localStorage.setItem("what2read.theme", "junk");
     expect(readTheme()).toBe("dark");
+    setTheme("slime");
+    expect(readTheme()).toBe("slime");
+    expect(document.documentElement.dataset.theme).toBe("slime");
   });
 });

@@ -100,7 +100,7 @@ function ReadBooks() {
                         Still reading it
                       </button>
                       <button className="btn-ghost px-2 py-1 text-xs" onClick={() => unpick.mutate(b.id)}>
-                        Put back in the bin
+                        Back to suggestions
                       </button>
                     </span>
                   </div>

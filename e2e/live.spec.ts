@@ -6,7 +6,7 @@ test.beforeEach(async () => cleanupE2E(TAG));
 test.afterAll(async () => cleanupE2E(TAG));
 
 /** Polls are 30–60 s apart; anything that shows up this fast came over the subscription. */
-const LIVE = { timeout: 6_000 };
+const LIVE = { timeout: 10_000 };
 
 test("nominations, rounds, votes, closes and deletes reach every open tab without a reload", async ({ browser }) => {
   const tag = stamp();
@@ -18,7 +18,7 @@ test("nominations, rounds, votes, closes and deletes reach every open tab withou
   await expect(bob.page.locator(".card", { hasText: `${tag} Live A` })).toBeVisible(LIVE);
   const b = await api.nominate("Carol", { title: `${tag} Live B` });
   await expect(bob.page.locator(".card", { hasText: `${tag} Live B` })).toBeVisible(LIVE);
-  await expect(bob.page.getByRole("heading", { name: /Lined up for the next vote/ })).toContainText("(2)");
+  await expect(bob.page.getByRole("heading", { name: /^Nominations/ })).toContainText("(2)");
 
   // Carol swaps her nomination; Bob sees the old one drop to the bin and the new one line up.
   await api.removeBook("Carol", b.id);

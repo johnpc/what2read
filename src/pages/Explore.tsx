@@ -1,4 +1,5 @@
-import { useSearchParams } from "react-router";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { RequireName } from "@/components/RequireName";
 import { LoadState } from "@/components/LoadState";
 import { SECTION_INFO, SECTIONS, type Section } from "@shared/explore";
@@ -8,6 +9,9 @@ import { HitCard } from "@/features/explore/HitCard";
 import { toExploreFilters, type FilterForm } from "@/features/explore/filters";
 import { readExploreUrl, writeExploreUrl } from "@/features/explore/urlState";
 import { useBooks } from "@/features/books/useBooks";
+import { useAddFromHardcover } from "@/features/explore/useAddFromHardcover";
+import { ReplaceSheet } from "@/features/books/ReplaceSheet";
+import type { SearchHit } from "@shared/types";
 import { useDebounced } from "@/lib/useDebounced";
 import { useBookSearch } from "@/features/hardcover/useHardcover";
 import { matchesFilters } from "@shared/explore";
@@ -34,8 +38,14 @@ function Explore() {
   const search = useBookSearch(searching ? debouncedQ : "");
   // Search results get the same filters, applied here (the search op doesn't take them).
   const hits = searching ? { ...search, data: search.data?.filter((h) => matchesFilters(h, filters)) } : sectionHits;
-  const { books } = useBooks();
-  const onShelf = new Set(books.filter((b) => b.pickedAt === null).map((b) => b.hardcoverId));
+  const { books, mine } = useBooks();
+  const shelfByHardcover = new Map(books.filter((b) => b.hardcoverId !== null).map((b) => [b.hardcoverId!, b]));
+  const { add, busyId } = useAddFromHardcover();
+  const [pendingSwap, setPendingSwap] = useState<SearchHit | null>(null);
+  const nominateHit = (hit: SearchHit): void => {
+    if (mine) setPendingSwap(hit);
+    else void add(hit, "vote");
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -83,11 +93,36 @@ function Explore() {
         >
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(hits.data ?? []).map((h) => (
-              <HitCard key={h.hardcoverId} hit={h} onShelf={onShelf.has(h.hardcoverId)} />
+              <HitCard
+                key={h.hardcoverId}
+                hit={h}
+                onShelf={shelfByHardcover.get(h.hardcoverId) ?? null}
+                busy={busyId === h.hardcoverId}
+                onSuggest={() => void add(h, "bin")}
+                onNominate={() => nominateHit(h)}
+              />
             ))}
           </ul>
         </LoadState>
       </section>
+      <p className="text-sm text-muted">
+        Not on Hardcover?{" "}
+        <Link to="/nominate" className="underline hover:text-fg">
+          Add it by hand
+        </Link>
+        . A pitch can be added to any book you put on the shelf.
+      </p>
+      {pendingSwap && mine && (
+        <ReplaceSheet
+          current={mine}
+          next={{ title: pendingSwap.title, coverUrl: pendingSwap.coverUrl, authors: pendingSwap.authors }}
+          onCancel={() => setPendingSwap(null)}
+          onConfirm={() => {
+            void add(pendingSwap, "vote");
+            setPendingSwap(null);
+          }}
+        />
+      )}
     </div>
   );
 }

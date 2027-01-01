@@ -72,7 +72,7 @@ export function NewRoundForm() {
           onRetry={() => void f.refetch()}
           isEmpty={f.shelf.length < 2}
           emptyTitle="Need at least two nominations"
-          emptyHint="Only books lined up for the vote (one per person) can be in a round. Suggestions in the bin don't count until someone lines them up."
+          emptyHint="Only nominations (one per person) can be in a vote. Suggestions don't count until someone nominates them."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {f.shelf.map((b) => (

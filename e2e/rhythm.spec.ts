@@ -15,7 +15,7 @@ test("a round with a deadline closes itself to the leader; the strip, meeting da
   // Length balance shows on the shelf once lengths exist.
   await expect(alice.page.getByTestId("length-balance")).toContainText("12h total");
   await expect(alice.page.getByTestId("length-balance")).toContainText("avg 6h");
-  await expect(alice.page.getByTestId("next-up")).toContainText("2 books lined up, yours is");
+  await expect(alice.page.getByTestId("next-up")).toContainText("2 nominations, yours is");
 
   const closesAt = new Date(Date.now() + 4_000).toISOString();
   const roundId = await api.createRound("Alice", {
@@ -64,7 +64,7 @@ test("a round with a deadline closes itself to the leader; the strip, meeting da
   await expect(ratings).toContainText("Rate it");
   await expect(ratings.getByTestId("rating-summary")).toContainText("2.5");
 
-  // Only one nomination left (Alice's) → "Start the next vote" is not offered until two are lined up.
+  // Only one nomination left (Alice's) → "Start the next vote" is not offered until two are nominated.
   await expect(reading.getByRole("link", { name: "Start the next vote" })).toHaveCount(0);
   await api.nominate("Carol", { title: `${tag} Due C` });
   await expect(reading.getByRole("link", { name: "Start the next vote" })).toBeVisible({ timeout: 10_000 });
@@ -91,18 +91,18 @@ test("first-run explainer, theme toggle and the mobile tab bar", async ({ browse
   const tabs = page.getByRole("navigation", { name: "Sections" });
   await expect(tabs).toBeVisible();
   await expect(page.locator("header").getByRole("link", { name: "Explore" })).toBeHidden();
+  await expect(tabs.getByRole("link", { name: "Nominate" })).toHaveCount(0);
   await tabs.getByRole("link", { name: "History" }).click();
   await expect(page).toHaveURL(/\/history$/);
 
-  // Theme switch persists (headless Chromium prefers light, so start from whatever the system gave).
+  // Three themes; the choice persists.
   await page.getByRole("link", { name: "Who am I" }).click();
-  const before = await page.locator("html").getAttribute("data-theme");
-  const other = before === "light" ? "dark" : "light";
-  await page.getByRole("button", { name: "Toggle theme" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", other);
+  const themes = page.getByRole("radiogroup", { name: "Theme" });
+  await themes.getByRole("radio", { name: /Slime/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "slime");
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", other);
-  await page.getByRole("button", { name: "Toggle theme" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", before!);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "slime");
+  await themes.getByRole("radio", { name: /Dark/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await context.close();
 });

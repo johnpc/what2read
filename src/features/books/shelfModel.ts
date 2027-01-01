@@ -31,7 +31,7 @@ export function lengthBalance(books: Book[]): { withLength: number; totalSeconds
 
 /** What to ask before lining a book up when another one already holds your slot. */
 export const replaceQuestion = (current: Book, next: string): string =>
-  `Replace “${current.title}” as your nomination with “${next}”? “${current.title}” goes back to the suggestion bin.`;
+  `Replace “${current.title}” as your nomination with “${next}”? “${current.title}” goes back to suggestions.`;
 
 /** Optimistic shelf edits, shared by the hooks. */
 export const applyPromote = (list: Book[], me: string, bookId: string): Book[] =>

@@ -76,6 +76,14 @@ describe("shelf: suggestion bin and one nomination each", () => {
     await expect(ops.nominateBook(B, book("Hail Mary again", { hardcoverId: 1 }), "bin")).resolves.toBeTruthy();
   });
 
+  it("the pitch can be written later, by whoever added the book", async () => {
+    const b = await ops.nominateBook(A, book("T"), "bin");
+    expect((await ops.setNote(A, b.id, "  read it twice ")).note).toBe("read it twice");
+    await expect(ops.setNote(B, b.id, "x")).rejects.toThrow(/only the person who added/);
+    expect((await ops.setNote(A, b.id, "")).note).toBe("");
+    await expect(ops.setNote(A, "zzz", "x")).rejects.toThrow(/no such book/);
+  });
+
   it("trims and caps text", async () => {
     const b = await ops.nominateBook(
       `  ${"J".repeat(50)} `,

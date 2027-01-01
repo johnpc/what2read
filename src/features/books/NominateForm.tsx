@@ -11,7 +11,7 @@ export function NominateForm({ detail, onBack }: Props) {
   return (
     <form
       className="card flex flex-col gap-4 p-5"
-      // Enter defaults to the safe choice: the suggestion bin, never a silent swap of your nomination.
+      // Enter defaults to the safe choice: suggest, never a silent swap of your nomination.
       onSubmit={(e) => {
         e.preventDefault();
         void f.submit("bin");
@@ -74,8 +74,8 @@ export function NominateForm({ detail, onBack }: Props) {
       {f.error && <p className="text-sm text-danger">{f.error}</p>}
       <p className="text-xs text-muted">
         {f.mine
-          ? `You already have “${f.mine.title}” lined up; lining this one up instead sends that one to the suggestion bin.`
-          : "One nomination each per vote. Not sure yet? Drop it in the suggestion bin for everyone to consider."}
+          ? `Your nomination is “${f.mine.title}”; nominating this one instead moves that one to suggestions.`
+          : "One nomination each per vote. Not sure yet? Suggest it for everyone to consider."}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className="btn-ghost" onClick={onBack}>
@@ -83,10 +83,10 @@ export function NominateForm({ detail, onBack }: Props) {
         </button>
         <div className="flex gap-2">
           <button type="submit" className="btn-ghost" disabled={f.isPending}>
-            Add to the suggestion bin
+            Suggest
           </button>
           <button type="button" className="btn-primary" disabled={f.isPending} onClick={() => void f.submit("vote")}>
-            {f.isPending ? "Adding…" : f.mine ? "Line up for the vote (swap)" : "Line up for the vote"}
+            {f.isPending ? "Adding…" : f.mine ? "Nominate (swap)" : "Nominate"}
           </button>
         </div>
       </div>

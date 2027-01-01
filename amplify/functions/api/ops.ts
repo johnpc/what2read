@@ -370,6 +370,16 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       return next;
     },
 
+    /** The one-line pitch on a shelf book; only whoever added it can write it. */
+    async setNote(meRaw: unknown, bookId: unknown, noteRaw: unknown): Promise<Book> {
+      const me = member(meRaw);
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
+      if (book.addedBy !== me) fail("only the person who added a book can write its pitch");
+      const next = { ...book, note: text(noteRaw, NOTE_MAX, "note", false) };
+      await store.putBook(next);
+      return next;
+    },
+
     /** Rate a picked book ½–5 in half steps (null clears yours); one rating per person, latest wins. */
     async rateBook(meRaw: unknown, bookId: unknown, starsRaw: unknown, noteRaw: unknown): Promise<Book> {
       const me = member(meRaw);

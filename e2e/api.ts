@@ -45,6 +45,9 @@ export const api = {
   async rateBook(me: string, bookId: string, stars: number | null, note = ""): Promise<void> {
     unwrap(await client.mutations.rateBook({ me, bookId, stars: stars ?? undefined, note }));
   },
+  async withdraw(me: string, bookId: string): Promise<void> {
+    unwrap(await client.mutations.withdrawBook({ me, bookId }));
+  },
   async promote(me: string, bookId: string): Promise<void> {
     unwrap(await client.mutations.promoteBook({ me, bookId }));
   },
@@ -75,7 +78,7 @@ export async function cleanupE2E(tag: string): Promise<void> {
   const PLAYERS = new Set(["Alice", "Bob", "Carol", "Dana", "Zed Known", "Mobile Mia"]);
   // Tagged titles, plus the one real Hardcover book the suite nominates (Project Hail Mary) when a player added it.
   const tagged = new Set(
-    books.filter((b) => b.title.includes(tag) || (b.hardcoverId === 427578 && PLAYERS.has(b.addedBy))).map((b) => b.id),
+    books.filter((b) => b.title.includes(tag) || (b.hardcoverId !== null && PLAYERS.has(b.addedBy))).map((b) => b.id),
   );
   // Open rounds from the suite: tagged title, or holding a tagged book (a default-titled accident).
   await Promise.all(

@@ -30,15 +30,15 @@ function Nominate() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
       <div>
-        <h1 className="text-3xl font-bold">Nominate a book</h1>
-        <p className="text-muted">Search Hardcover and the card fills itself: cover, blurb, pages, audiobook length.</p>
+        <h1 className="text-3xl font-bold">Add a book</h1>
+        <p className="text-muted">Pick a book, add a pitch, then nominate it or suggest it.</p>
       </div>
       {stage.kind === "search" && (
         <>
           <BookSearch onPick={(id) => setStage({ kind: "hardcover", id })} disabledIds={taken} />
           <div className="flex flex-wrap gap-4 text-sm">
             <Link to="/explore" className="text-muted underline">
-              Need ideas? Explore trending, new, most read…
+              Browse Explore instead
             </Link>
             <button className="text-muted underline" onClick={() => setStage({ kind: "manual" })}>
               Not on Hardcover? Add it by hand

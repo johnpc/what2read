@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Book } from "@shared/types";
 import { BookCard } from "./BookCard";
+import { PitchEditor } from "./PitchEditor";
 
 type Props = {
   bin: Book[];
@@ -11,14 +12,14 @@ type Props = {
 
 const COLLAPSE_AT = 6;
 
-/** The suggestion bin: full cards when small; a horizontal cover shelf when it grows. */
+/** Suggestions: full cards when few; a horizontal cover shelf when they grow. */
 export function BinShelf({ bin, me, onLineUp, onRemove }: Props) {
   const [expanded, setExpanded] = useState(false);
   const shelfMode = bin.length > COLLAPSE_AT && !expanded;
   if (shelfMode)
     return (
       <div className="flex flex-col gap-3">
-        <ul className="flex gap-3 overflow-x-auto pb-2" data-testid="bin" aria-label="Suggestion bin shelf">
+        <ul className="flex gap-3 overflow-x-auto pb-2" data-testid="bin" aria-label="Suggestions shelf">
           {bin.map((b) => (
             <li key={b.id} className="group relative w-28 shrink-0">
               {b.coverUrl ? (
@@ -40,9 +41,9 @@ export function BinShelf({ bin, me, onLineUp, onRemove }: Props) {
                 type="button"
                 className="btn-ghost mt-1 w-full px-2 py-1 text-[11px]"
                 onClick={() => onLineUp(b)}
-                aria-label={`Line up ${b.title} for the vote`}
+                aria-label={`Nominate ${b.title}`}
               >
-                Line up
+                Nominate
               </button>
             </li>
           ))}
@@ -63,15 +64,18 @@ export function BinShelf({ bin, me, onLineUp, onRemove }: Props) {
             compact
             expandable
             footer={
-              <div className="mt-2 flex justify-end gap-2">
-                {b.addedBy === me && (
-                  <button type="button" className="btn-danger px-2 py-1 text-xs" onClick={() => onRemove(b)}>
-                    Remove
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <PitchEditor book={b} me={me} />
+                <span className="flex gap-2">
+                  {b.addedBy === me && (
+                    <button type="button" className="btn-danger px-2 py-1 text-xs" onClick={() => onRemove(b)}>
+                      Remove
+                    </button>
+                  )}
+                  <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => onLineUp(b)}>
+                    Nominate
                   </button>
-                )}
-                <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => onLineUp(b)}>
-                  Line up for the vote
-                </button>
+                </span>
               </div>
             }
           />

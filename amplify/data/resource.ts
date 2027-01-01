@@ -155,6 +155,12 @@ const schema = a
       .returns(a.ref("Book"))
       .handler(a.handler.function(api))
       .authorization(open),
+    setNote: a
+      .mutation()
+      .arguments({ me: a.string().required(), bookId: a.string().required(), note: a.string() })
+      .returns(a.ref("Book"))
+      .handler(a.handler.function(api))
+      .authorization(open),
     rateBook: a
       .mutation()
       .arguments({ me: a.string().required(), bookId: a.string().required(), stars: a.float(), note: a.string() })

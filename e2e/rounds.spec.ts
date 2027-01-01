@@ -104,7 +104,7 @@ test("approval, open ballot: three players vote, everyone sees the live tally, a
   await expect(roundCard(alice.page, `${tag} approval`)).toContainText(`→ ${titles[1]}`);
   const readCard = alice.page.getByTestId("read-list").locator(".card", { hasText: titles[1]! });
   await expect(readCard).toContainText("finished by");
-  await readCard.getByRole("button", { name: "Put back in the bin" }).click();
+  await readCard.getByRole("button", { name: "Back to suggestions" }).click();
   await expect(readCard).toHaveCount(0);
   await eventually(
     async () => (await api.listBooks()).find((b) => b.title === titles[1])?.pickedAt === null,

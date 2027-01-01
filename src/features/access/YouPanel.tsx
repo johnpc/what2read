@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useName } from "./useName";
 import { cleanName } from "./nameStore";
 import { NAME_MAX } from "@shared/types";
-import { useTheme } from "@/lib/theme";
+import { THEMES, useTheme } from "@/lib/theme";
 import { Avatar } from "@/components/Avatar";
 
 /** The "who am I" page: switch name, copy the link, or forget this device. */
@@ -67,18 +67,25 @@ export function YouPanel() {
           {copied ? "Copied" : "Copy link"}
         </button>
       </div>
-      <div className="card flex items-center justify-between gap-3 p-5">
-        <div>
-          <p className="text-sm text-muted">Look</p>
-          <p className="text-sm">{theme === "light" ? "Light paper" : "Dark"}</p>
+      <div className="card flex flex-col gap-3 p-5">
+        <p className="text-sm text-muted">Look</p>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={theme === t.id}
+              className={`flex flex-col items-start rounded-xl border p-3 text-left text-sm ${
+                theme === t.id ? "border-accent bg-accent/10" : "border-line bg-panel-2 hover:border-muted"
+              }`}
+              onClick={() => setTheme(t.id)}
+            >
+              <span className="font-semibold">{t.name}</span>
+              <span className="text-xs text-muted">{t.blurb}</span>
+            </button>
+          ))}
         </div>
-        <button
-          className="btn-ghost"
-          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          aria-label="Toggle theme"
-        >
-          Switch to {theme === "light" ? "dark" : "light"}
-        </button>
       </div>
       <button className="btn-danger self-start" onClick={forget}>
         Forget this device

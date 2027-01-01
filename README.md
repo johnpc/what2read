@@ -13,13 +13,14 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
   itself: cover, blurb, author, year, page count, rating, genres, and the **audiobook length**
   (from the most popular audio edition) with its narrator. Add a one-line pitch. Not on
   Hardcover? Add it by hand.
-- **One nomination each** — every person lines up exactly one book for the next vote. Everything
-  else goes in the **suggestion bin** for the group to consider now or later; anyone can line a
-  bin book up as their own nomination. Lining up a second book asks first and sends the previous
-  one back to the bin. Nominations inside an open vote are locked until it closes.
-- **Explore** — search Hardcover, or browse trending, new releases, hot this year, most read,
-  most rated and highest rated; filter any of it by genre, audiobook length, pages and year.
-  One tap pre-fills the nomination form.
+- **Two words.** _Nominate_ = your one book for the next vote. _Suggest_ = drop it in the
+  suggestions pile for the group to consider now or later; anyone can nominate a suggestion.
+  Nominating a second book asks first and sends the previous one back to suggestions.
+  Nominations inside an open vote are locked until it closes.
+- **Explore is the way in** — search Hardcover, or browse trending, new releases, hot this year,
+  most read, most rated and highest rated; filter any of it by genre, audiobook length, pages
+  and year. Every card has **Suggest** and **Nominate** buttons. Add a pitch on the shelf card
+  afterwards; "add by hand" covers books Hardcover lacks.
 - **Live** — every nomination, vote, close and delete reaches every open tab within a second
   (AppSync subscriptions); nobody refreshes.
 - **A clear loop** — Now leads with one sentence on what's happening and what to do; your
@@ -32,7 +33,7 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
 - **Deadlines** — a round can carry a deadline; once it passes, the next read auto-closes it to
   the leader. The round page lists who it's still waiting on.
 - **Ranked by drag** — drag to reorder (arrows and tap-to-place too); every book must be placed.
-- Light and dark themes, avatars, a bottom tab bar on phones, a three-line first-run explainer,
+- Dark, Light paper and Slime (orange, green goo, zero dignity) themes, avatars, a bottom tab bar on phones, a three-line first-run explainer,
   neutral confirmation toasts, and a collapsing cover shelf when the suggestion bin grows.
 - **Rounds** — start a vote over the shelf (or a subset). Choose the method:
   - _Approval_: tick everything you'd happily read.

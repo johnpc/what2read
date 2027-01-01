@@ -75,11 +75,7 @@ export function useNominateForm(detail: BookDetail | null) {
     await nominate.mutateAsync({ book: toInput(draft, detail), lane });
     useToastStore
       .getState()
-      .ok(
-        lane === "vote"
-          ? `Lined up “${draft.title.trim()}” as your nomination`
-          : `Added “${draft.title.trim()}” to the suggestion bin`,
-      );
+      .ok(lane === "vote" ? `Nominated “${draft.title.trim()}”` : `Suggested “${draft.title.trim()}”`);
     void navigate("/");
   };
 

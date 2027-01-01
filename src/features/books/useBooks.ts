@@ -9,6 +9,7 @@ import {
   removeBook,
   setDone,
   setMeeting,
+  setNote,
   unpickBook,
   withdrawBook,
 } from "./booksApi";
@@ -68,7 +69,7 @@ export function usePromoteBook() {
   return useBooksMutation<string>(
     async (bookId) => {
       const b = await promoteBook(me, bookId);
-      useToastStore.getState().ok(`Lined up “${b.title}” as your nomination`);
+      useToastStore.getState().ok(`Nominated “${b.title}”`);
       return b;
     },
     (list, bookId) => applyPromote(list, me, bookId),
@@ -80,7 +81,7 @@ export function useWithdrawBook() {
   return useBooksMutation<string>(
     async (bookId) => {
       const b = await withdrawBook(me, bookId);
-      useToastStore.getState().ok(`“${b.title}” is back in the suggestion bin`);
+      useToastStore.getState().ok(`“${b.title}” moved to suggestions`);
       return b;
     },
     (list, bookId) => applyWithdraw(list, bookId),
@@ -138,6 +139,14 @@ export function useRateBook() {
             }
           : b,
       ),
+  );
+}
+
+export function useSetNote() {
+  const { me } = useIdentity();
+  return useBooksMutation<{ bookId: string; note: string }>(
+    ({ bookId, note }) => setNote(me, bookId, note),
+    (list, { bookId, note }) => list.map((b) => (b.id === bookId ? { ...b, note } : b)),
   );
 }
 

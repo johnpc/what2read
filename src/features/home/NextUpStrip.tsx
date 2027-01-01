@@ -41,7 +41,7 @@ export function NextUpStrip({ state }: { state: NextUp }) {
   } else if (state.kind === "ready") {
     body = (
       <>
-        <strong>No vote running.</strong> {state.nominations} books lined up
+        <strong>No vote running.</strong> {state.nominations} nominations
         {state.mine ? `, yours is ${state.mine.title}` : ", none of them yours"}.
       </>
     );
@@ -57,11 +57,11 @@ export function NextUpStrip({ state }: { state: NextUp }) {
       </>
     ) : (
       <>
-        <strong>Nothing lined up yet.</strong> Line up a book to get the next vote going.
+        <strong>No nominations yet.</strong> Nominate a book to get the next vote going.
       </>
     );
     action = state.mine ? null : (
-      <Link to="/nominate" className="btn-primary">
+      <Link to="/explore" className="btn-primary">
         Nominate
       </Link>
     );

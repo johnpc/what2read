@@ -49,6 +49,16 @@ Rules: no `any`; hooks hold logic, components render; every data screen uses `Lo
 writes are optimistic with rollback (react-query `onMutate`/`onError`), failures surface via the
 MutationCache toast; reconcile by polling (`refetchInterval`), there is no realtime.
 
+## Vocabulary (John, 2027-01-01: be consistent)
+
+- **Nominate / nomination** = a person's one book for the next vote (`nominatedBy`). Never
+  "line up". **Suggest / suggestions** = the pile (`nominatedBy == null`). Never "bin" in the UI.
+- Explore is the only entry point in the nav; every card has **Suggest** and **Nominate**. The
+  `/nominate` route remains for "add it by hand" (linked from the bottom of Explore) and for
+  `?hardcoverId=` deep links. The pitch is written on the shelf card (`PitchEditor`, `setNote`,
+  only whoever added the book).
+- Themes: `dark`, `light`, `slime` (`html[data-theme]`; `THEMES` in `src/lib/theme.ts`).
+
 ## Backend rules
 
 - **Everything goes through `ops.ts`.** New capability = new op (pure, tested with `MemoryStore`)
