@@ -6,6 +6,7 @@ import { useMarkFinished, useSetDone, useSetMeeting } from "./useBooks";
 import { useIdentity } from "@/features/access/useName";
 import { Who } from "@/components/Avatar";
 import { fromLocalInput, toLocalInput, whenPhrase } from "@/features/home/nextUp";
+import { RatingsPanel } from "./Ratings";
 
 /** The book the club is reading: who has finished, the meeting date, and "we're done → next vote". */
 export function ReadingNow({ book, canStartVote }: { book: Book; canStartVote: boolean }) {
@@ -59,6 +60,7 @@ export function ReadingNow({ book, canStartVote }: { book: Book; canStartVote: b
           </div>
         </div>
       </div>
+      <RatingsPanel book={book} />
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

@@ -30,6 +30,10 @@ export async function setDone(bookId: string, done: boolean): Promise<Book> {
   return asBook(unwrap(await backend.mutations.setDone({ bookId, done })));
 }
 
+export async function rateBook(me: string, bookId: string, stars: number | null, note: string): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.rateBook({ me, bookId, stars: stars ?? undefined, note })));
+}
+
 export async function setMeeting(bookId: string, meetingAt: string | null): Promise<Book> {
   return asBook(unwrap(await backend.mutations.setMeeting({ bookId, meetingAt: meetingAt ?? undefined })));
 }

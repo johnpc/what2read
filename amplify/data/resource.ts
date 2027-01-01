@@ -39,7 +39,15 @@ const schema = a
       finishedBy: a.string().required().array().required(),
       doneAt: a.string(),
       meetingAt: a.string(),
+      ratings: a.ref("Rating").required().array().required(),
       createdAt: a.string().required(),
+    }),
+
+    Rating: a.customType({
+      by: a.string().required(),
+      stars: a.integer().required(),
+      note: a.string().required(),
+      at: a.string().required(),
     }),
 
     Round: a.customType({
@@ -144,6 +152,12 @@ const schema = a
     setDone: a
       .mutation()
       .arguments({ bookId: a.string().required(), done: a.boolean().required() })
+      .returns(a.ref("Book"))
+      .handler(a.handler.function(api))
+      .authorization(open),
+    rateBook: a
+      .mutation()
+      .arguments({ me: a.string().required(), bookId: a.string().required(), stars: a.integer(), note: a.string() })
       .returns(a.ref("Book"))
       .handler(a.handler.function(api))
       .authorization(open),

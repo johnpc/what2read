@@ -77,6 +77,10 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
 - **Reading state**: a picked book is "We're reading" until `setDone`; `finishedBy[]` per person
   (`markFinished`), `meetingAt` (`setMeeting`). `unpickBook` clears all of it. `splitShelf` gives
   `reading` (picked, not done) and `read` (done). History shows Read; Now shows the current read.
+- **Ratings**: `Book.ratings: {by, stars 1–5, note ≤200, at}[]`, one per person (`rateBook`; stars
+  null clears). Only for picked books; `unpickBook` wipes them. `shared/ratings.ts summarizeRatings`
+  for the average. UI: `Ratings.tsx` (`Stars` radiogroup, `RatingsPanel` on ReadingNow + Read
+  history, `RatingSummary` chip on picked cards).
 - **Deadlines**: `Round.closesAt` (+ `autoClosed`). Enforced lazily in `ops.autoCloseDue()`, run
   by the handler before `listRounds`/`roundDetail`: a due round with ≥1 ballot closes to
   `computeResults().winners[0]`; one nobody voted in stays open. No scheduler to operate.
@@ -138,6 +142,7 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   update had already delivered (dedupe by id); a failed ballot save rolled back to a stale "open"
   round and hid the close until the next poll (invalidate on settle); Explore lost its filters on
   Back (state moved to the URL).
+- 2027-01-01 John: ratings so you can see what everyone thought → stars + note per person.
 - 2027-01-01 John: "do all of these" on the UX brainstorm. Shipped 19 of 20 (next-up strip, slot
   hero, vote bar, drag ranking, swap sheet, bin shelf, card chips/expand, round page order + Close
   behind a button, pitch as subtitle, reading state, deadlines + waiting-on, length balance +

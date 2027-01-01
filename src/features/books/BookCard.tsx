@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { Book } from "@shared/types";
 import { formatAuthors, formatDuration, formatRating } from "@shared/format";
 import { Who } from "@/components/Avatar";
+import { RatingSummary } from "./Ratings";
 
 type Props = {
   book: Book;
@@ -56,6 +57,7 @@ export function BookCard({ book, showWho, footer, selected, onClick, compact, ex
           {!length && book.hasAudiobook && <span className="chip">🎧 audiobook</span>}
           {book.pages && <span className="chip">{book.pages} pages</span>}
           {rating && <span className="chip">{rating}</span>}
+          {book.pickedAt && book.ratings.length > 0 && <RatingSummary book={book} />}
           {showDetails &&
             book.genres.slice(0, 2).map((g) => (
               <span key={g} className="chip">

@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { NextUp } from "./nextUp";
 import { whenPhrase } from "./nextUp";
+import { summarizeRatings } from "@shared/ratings";
 
 /** One sentence on what is happening and what to do, at the very top of Now. */
 export function NextUpStrip({ state }: { state: NextUp }) {
@@ -25,7 +26,11 @@ export function NextUpStrip({ state }: { state: NextUp }) {
       <>
         <strong>We&apos;re reading</strong> {state.book.title}
         {state.meetingAt ? ` · meeting ${whenPhrase(state.meetingAt)}` : ""} · {state.finishedCount} finished
-        {state.finished ? " (you too)." : "."}
+        {state.finished ? " (you too)" : ""}
+        {summarizeRatings(state.book.ratings).avg !== null
+          ? ` · ${summarizeRatings(state.book.ratings).avg}★ so far`
+          : ""}
+        .
       </>
     );
     action = (

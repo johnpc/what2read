@@ -5,6 +5,7 @@ import {
   markFinished,
   nominateBook,
   promoteBook,
+  rateBook,
   removeBook,
   setDone,
   setMeeting,
@@ -113,6 +114,29 @@ export function useSetDone() {
     },
     (list, { bookId, done }) =>
       list.map((b) => (b.id === bookId ? { ...b, doneAt: done ? (b.doneAt ?? new Date().toISOString()) : null } : b)),
+  );
+}
+
+export function useRateBook() {
+  const { me } = useIdentity();
+  return useBooksMutation<{ bookId: string; stars: number | null; note: string }>(
+    async ({ bookId, stars, note }) => {
+      const b = await rateBook(me, bookId, stars, note);
+      if (stars) useToastStore.getState().ok(`Rated “${b.title}” ${stars}★`);
+      return b;
+    },
+    (list, { bookId, stars, note }) =>
+      list.map((b) =>
+        b.id === bookId
+          ? {
+              ...b,
+              ratings: [
+                ...b.ratings.filter((r) => r.by !== me),
+                ...(stars ? [{ by: me, stars, note, at: new Date().toISOString() }] : []),
+              ],
+            }
+          : b,
+      ),
   );
 }
 

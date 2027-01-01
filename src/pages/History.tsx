@@ -6,6 +6,7 @@ import { useRounds } from "@/features/rounds/useRounds";
 import { useBooks, useSetDone, useUnpickBook } from "@/features/books/useBooks";
 import { BookCard } from "@/features/books/BookCard";
 import { Who } from "@/components/Avatar";
+import { RatingsPanel } from "@/features/books/Ratings";
 
 export function HistoryPage() {
   return (
@@ -77,29 +78,32 @@ function ReadBooks() {
               expandable
               showWho
               footer={
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                  <span className="flex flex-wrap items-center gap-1">
-                    {b.doneAt ? `done ${new Date(b.doneAt).toLocaleDateString()}` : ""}
-                    {b.finishedBy.length > 0 && (
-                      <>
-                        {" · finished by"}
-                        {b.finishedBy.map((n) => (
-                          <Who key={n} name={n} />
-                        ))}
-                      </>
-                    )}
-                  </span>
-                  <span className="flex gap-2">
-                    <button
-                      className="btn-ghost px-2 py-1 text-xs"
-                      onClick={() => setDone.mutate({ bookId: b.id, done: false })}
-                    >
-                      Still reading it
-                    </button>
-                    <button className="btn-ghost px-2 py-1 text-xs" onClick={() => unpick.mutate(b.id)}>
-                      Put back in the bin
-                    </button>
-                  </span>
+                <div className="mt-2 flex flex-col gap-2">
+                  <RatingsPanel book={b} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="flex flex-wrap items-center gap-1">
+                      {b.doneAt ? `done ${new Date(b.doneAt).toLocaleDateString()}` : ""}
+                      {b.finishedBy.length > 0 && (
+                        <>
+                          {" · finished by"}
+                          {b.finishedBy.map((n) => (
+                            <Who key={n} name={n} />
+                          ))}
+                        </>
+                      )}
+                    </span>
+                    <span className="flex gap-2">
+                      <button
+                        className="btn-ghost px-2 py-1 text-xs"
+                        onClick={() => setDone.mutate({ bookId: b.id, done: false })}
+                      >
+                        Still reading it
+                      </button>
+                      <button className="btn-ghost px-2 py-1 text-xs" onClick={() => unpick.mutate(b.id)}>
+                        Put back in the bin
+                      </button>
+                    </span>
+                  </div>
                 </div>
               }
             />

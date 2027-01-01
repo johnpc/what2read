@@ -26,6 +26,7 @@ const book: Book = {
   finishedBy: [],
   doneAt: null,
   meetingAt: null,
+  ratings: [],
   createdAt: "",
 };
 

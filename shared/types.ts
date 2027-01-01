@@ -37,13 +37,18 @@ export type Book = {
   doneAt: string | null;
   /** When the club meets to discuss it, if a date was set. */
   meetingAt: string | null;
+  /** One rating per person, for books the club picked. */
+  ratings: Rating[];
   createdAt: string;
 };
+
+export type Rating = { by: string; stars: number; note: string; at: string };
+export const RATING_NOTE_MAX = 200;
 
 /** What nominateBook accepts; who added it comes from the caller's chosen name. */
 export type BookInput = Omit<
   Book,
-  "id" | "addedBy" | "nominatedBy" | "pickedAt" | "finishedBy" | "doneAt" | "meetingAt" | "createdAt"
+  "id" | "addedBy" | "nominatedBy" | "pickedAt" | "finishedBy" | "doneAt" | "meetingAt" | "ratings" | "createdAt"
 >;
 
 /** Where a new book goes: lined up as your one nomination, or into the suggestion bin. */

@@ -60,6 +60,11 @@ export const handler = async (event: Event): Promise<unknown> => {
       await publish("books", book.id);
       return book;
     }
+    case "rateBook": {
+      const book = await ops.rateBook(a.me, a.bookId, a.stars, a.note);
+      await publish("books", book.id);
+      return book;
+    }
     case "setMeeting": {
       const book = await ops.setMeeting(a.bookId, a.meetingAt);
       await publish("books", book.id);

@@ -280,6 +280,28 @@ describe("reading now and deadlines", () => {
     });
   });
 
+  it("ratings: 1–5 per person on picked books, latest wins, null clears, unpick wipes", async () => {
+    await expect(ops.rateBook(A, ids[0]!, 4, "")).rejects.toThrow(/once the club has picked/);
+    const r = await ops.createRound(A, "r", "approval", false, ids);
+    await ops.closeRound(r, ids[0]!);
+    await expect(ops.rateBook(A, ids[0]!, 6, "")).rejects.toThrow(/1 to 5/);
+    await expect(ops.rateBook(A, ids[0]!, 2.5, "")).rejects.toThrow(/1 to 5/);
+    let b = await ops.rateBook(A, ids[0]!, 4, " loved the science ");
+    expect(b.ratings).toEqual([{ by: A, stars: 4, note: "loved the science", at: expect.any(String) }]);
+    b = await ops.rateBook(B, ids[0]!, 2, "n".repeat(300));
+    expect(b.ratings.map((x) => x.by)).toEqual([A, B]);
+    expect(b.ratings[1]!.note).toHaveLength(200);
+    b = await ops.rateBook(A, ids[0]!, 5, "");
+    expect(b.ratings.map((x) => [x.by, x.stars])).toEqual([
+      [B, 2],
+      [A, 5],
+    ]);
+    b = await ops.rateBook(B, ids[0]!, null, null);
+    expect(b.ratings.map((x) => x.by)).toEqual([A]);
+    await ops.unpickBook(ids[0]!);
+    expect((await store.getBook(ids[0]!))?.ratings).toEqual([]);
+  });
+
   it("a deadline in the past is refused; a due round auto-closes to the leader on the next read", async () => {
     await expect(ops.createRound(A, "r", "approval", false, ids, "2020-01-01T00:00:00Z")).rejects.toThrow(/future/);
     await expect(ops.createRound(A, "r", "approval", false, ids, "garbage")).rejects.toThrow(/bad date/);

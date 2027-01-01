@@ -26,6 +26,9 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
   nomination is a hero card with Swap/Withdraw; a "Vote now" bar follows you while a vote is open
   and you haven't voted; the winner becomes **We're reading** with per-person "I finished it",
   a meeting date, and "We're done" → Read history → next vote.
+- **Ratings** — once the club has picked a book, everyone rates it 1–5 stars with an optional
+  one-liner; the reading card, Read history and the Now strip show the average and each
+  person's take. One rating per person, change it any time.
 - **Deadlines** — a round can carry a deadline; once it passes, the next read auto-closes it to
   the leader. The round page lists who it's still waiting on.
 - **Ranked by drag** — drag to reorder (arrows and tap-to-place too); every book must be placed.

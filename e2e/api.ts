@@ -42,6 +42,9 @@ export const api = {
   async castBallot(me: string, roundId: string, payload: unknown): Promise<void> {
     unwrap(await client.mutations.castBallot({ me, roundId, payload: JSON.stringify(payload) }));
   },
+  async rateBook(me: string, bookId: string, stars: number | null, note = ""): Promise<void> {
+    unwrap(await client.mutations.rateBook({ me, bookId, stars: stars ?? undefined, note }));
+  },
   async promote(me: string, bookId: string): Promise<void> {
     unwrap(await client.mutations.promoteBook({ me, bookId }));
   },

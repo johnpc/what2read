@@ -7,6 +7,7 @@ import {
   METHODS_LIST,
   NAME_MAX,
   NOTE_MAX,
+  RATING_NOTE_MAX,
   ROUND_TITLE_MAX,
   TITLE_MAX,
   type Ballot,
@@ -71,6 +72,7 @@ export function bookFromInput(input: unknown, me: string, id: string, now: strin
     finishedBy: [],
     doneAt: null,
     meetingAt: null,
+    ratings: [],
     createdAt: now,
   };
 }
@@ -90,7 +92,8 @@ const optIso = (v: unknown): string | null => {
 export function migrateLegacyBook(raw: Book | (Partial<Book> & { id: string })): Book | null {
   const b = raw as Partial<Book> & { id: string };
   const missingAdded = typeof b.addedBy !== "string" || b.addedBy.length === 0;
-  const missingReading = !Array.isArray(b.finishedBy) || b.doneAt === undefined || b.meetingAt === undefined;
+  const missingReading =
+    !Array.isArray(b.finishedBy) || b.doneAt === undefined || b.meetingAt === undefined || !Array.isArray(b.ratings);
   if (!missingAdded && !missingReading) return null;
   const legacyNominator = typeof b.nominatedBy === "string" && b.nominatedBy ? b.nominatedBy : "Someone";
   return {
@@ -100,6 +103,7 @@ export function migrateLegacyBook(raw: Book | (Partial<Book> & { id: string })):
     finishedBy: Array.isArray(b.finishedBy) ? b.finishedBy : [],
     doneAt: b.doneAt ?? null,
     meetingAt: b.meetingAt ?? null,
+    ratings: Array.isArray(b.ratings) ? b.ratings : [],
   };
 }
 
@@ -254,6 +258,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
           finishedBy: [],
           doneAt: null,
           meetingAt: null,
+          ratings: [],
         });
       return true;
     },
@@ -360,6 +365,27 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       const book = (await oneBook(String(bookId))) ?? fail("no such book");
       if (book.pickedAt === null) fail("the club isn't reading that book");
       const next = { ...book, doneAt: done === true ? (book.doneAt ?? now()) : null };
+      await store.putBook(next);
+      return next;
+    },
+
+    /** Rate a picked book 1–5 (null clears yours); one rating per person, latest wins. */
+    async rateBook(meRaw: unknown, bookId: unknown, starsRaw: unknown, noteRaw: unknown): Promise<Book> {
+      const me = member(meRaw);
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
+      if (book.pickedAt === null) fail("you can rate a book once the club has picked it");
+      const others = book.ratings.filter((r) => r.by !== me);
+      if (starsRaw === null || starsRaw === undefined) {
+        const next = { ...book, ratings: others };
+        await store.putBook(next);
+        return next;
+      }
+      const stars = Number(starsRaw);
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail("stars must be 1 to 5");
+      const next = {
+        ...book,
+        ratings: [...others, { by: me, stars, note: text(noteRaw, RATING_NOTE_MAX, "note", false), at: now() }],
+      };
       await store.putBook(next);
       return next;
     },

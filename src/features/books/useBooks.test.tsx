@@ -27,6 +27,7 @@ const mk = (id: string, nominatedBy: string | null): Book => ({
   finishedBy: [],
   doneAt: null,
   meetingAt: null,
+  ratings: [],
   createdAt: "",
 });
 

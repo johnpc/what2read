@@ -25,6 +25,7 @@ const mk = (id: string, over: Partial<Book>): Book => ({
   finishedBy: [],
   doneAt: null,
   meetingAt: null,
+  ratings: [],
   createdAt: "",
   ...over,
 });

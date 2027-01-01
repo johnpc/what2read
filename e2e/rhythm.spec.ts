@@ -43,6 +43,24 @@ test("a round with a deadline closes itself to the leader; the strip, meeting da
   await alice.page.getByLabel("Meeting date").press("Enter");
   await expect(reading).toContainText("Feb 10");
   await expect(alice.page.getByTestId("next-up")).toContainText("meeting Feb 10");
+  // Ratings: Alice 4★ with a note, Bob 2★ through the API; both see the average and each other's take.
+  const ratings = reading.getByTestId("ratings");
+  await ratings.getByRole("radio", { name: "4 stars" }).click();
+  await expect(ratings).toContainText("You: Liked it");
+  await expect(alice.page.getByRole("status")).toContainText("Rated");
+  await ratings.getByRole("button", { name: "add a note" }).click();
+  await alice.page.getByLabel("Rating note").fill("great narrator");
+  await alice.page.getByLabel("Rating note").press("Enter");
+  await expect(ratings.getByLabel("Everyone's ratings")).toContainText("“great narrator”");
+  await api.rateBook("Bob", b.id, 2, "too long");
+  await expect(ratings.getByLabel("Everyone's ratings")).toContainText("Bob", { timeout: 10_000 });
+  await expect(ratings.getByLabel("Everyone's ratings")).toContainText("“too long”");
+  await expect(ratings.getByTestId("rating-summary")).toContainText("3.0");
+  await expect(alice.page.getByTestId("next-up")).toContainText("3★ so far");
+  await ratings.getByRole("button", { name: "clear" }).click();
+  await expect(ratings).toContainText("Rate it");
+  await expect(ratings.getByTestId("rating-summary")).toContainText("2.0");
+
   // Only one nomination left (Alice's) → "Start the next vote" is not offered until two are lined up.
   await expect(reading.getByRole("link", { name: "Start the next vote" })).toHaveCount(0);
   await api.nominate("Carol", { title: `${tag} Due C` });
