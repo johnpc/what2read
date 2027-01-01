@@ -45,7 +45,7 @@ const schema = a
 
     Rating: a.customType({
       by: a.string().required(),
-      stars: a.integer().required(),
+      stars: a.float().required(),
       note: a.string().required(),
       at: a.string().required(),
     }),
@@ -157,7 +157,7 @@ const schema = a
       .authorization(open),
     rateBook: a
       .mutation()
-      .arguments({ me: a.string().required(), bookId: a.string().required(), stars: a.integer(), note: a.string() })
+      .arguments({ me: a.string().required(), bookId: a.string().required(), stars: a.float(), note: a.string() })
       .returns(a.ref("Book"))
       .handler(a.handler.function(api))
       .authorization(open),

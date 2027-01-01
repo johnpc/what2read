@@ -45,21 +45,24 @@ test("a round with a deadline closes itself to the leader; the strip, meeting da
   await expect(alice.page.getByTestId("next-up")).toContainText("meeting Feb 10");
   // Ratings: Alice 4★ with a note, Bob 2★ through the API; both see the average and each other's take.
   const ratings = reading.getByTestId("ratings");
+  await ratings.getByRole("radio", { name: "3.5 stars" }).click();
+  await expect(ratings).toContainText("You: 3.5★ · Fine and a half");
   await ratings.getByRole("radio", { name: "4 stars" }).click();
-  await expect(ratings).toContainText("You: Liked it");
+  await expect(ratings).toContainText("You: 4★ · Liked it");
   await expect(alice.page.getByRole("status")).toContainText("Rated");
   await ratings.getByRole("button", { name: "add a note" }).click();
   await alice.page.getByLabel("Rating note").fill("great narrator");
   await alice.page.getByLabel("Rating note").press("Enter");
   await expect(ratings.getByLabel("Everyone's ratings")).toContainText("“great narrator”");
-  await api.rateBook("Bob", b.id, 2, "too long");
+  await api.rateBook("Bob", b.id, 2.5, "too long");
   await expect(ratings.getByLabel("Everyone's ratings")).toContainText("Bob", { timeout: 10_000 });
   await expect(ratings.getByLabel("Everyone's ratings")).toContainText("“too long”");
-  await expect(ratings.getByTestId("rating-summary")).toContainText("3.0");
-  await expect(alice.page.getByTestId("next-up")).toContainText("3★ so far");
+  await expect(ratings.getByTestId("rating-summary")).toContainText("3.3");
+  await expect(ratings.getByLabel("Everyone's ratings")).toContainText("2.5★");
+  await expect(alice.page.getByTestId("next-up")).toContainText("3.3★ so far");
   await ratings.getByRole("button", { name: "clear" }).click();
   await expect(ratings).toContainText("Rate it");
-  await expect(ratings.getByTestId("rating-summary")).toContainText("2.0");
+  await expect(ratings.getByTestId("rating-summary")).toContainText("2.5");
 
   // Only one nomination left (Alice's) → "Start the next vote" is not offered until two are lined up.
   await expect(reading.getByRole("link", { name: "Start the next vote" })).toHaveCount(0);

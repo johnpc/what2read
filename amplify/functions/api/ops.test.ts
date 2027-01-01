@@ -284,8 +284,11 @@ describe("reading now and deadlines", () => {
     await expect(ops.rateBook(A, ids[0]!, 4, "")).rejects.toThrow(/once the club has picked/);
     const r = await ops.createRound(A, "r", "approval", false, ids);
     await ops.closeRound(r, ids[0]!);
-    await expect(ops.rateBook(A, ids[0]!, 6, "")).rejects.toThrow(/1 to 5/);
-    await expect(ops.rateBook(A, ids[0]!, 2.5, "")).rejects.toThrow(/1 to 5/);
+    await expect(ops.rateBook(A, ids[0]!, 6, "")).rejects.toThrow(/half steps/);
+    await expect(ops.rateBook(A, ids[0]!, 2.25, "")).rejects.toThrow(/half steps/);
+    await expect(ops.rateBook(A, ids[0]!, 0, "")).rejects.toThrow(/half steps/);
+    expect((await ops.rateBook(C, ids[0]!, 2.5, "")).ratings[0]).toMatchObject({ by: C, stars: 2.5 });
+    await ops.rateBook(C, ids[0]!, null, null);
     let b = await ops.rateBook(A, ids[0]!, 4, " loved the science ");
     expect(b.ratings).toEqual([{ by: A, stars: 4, note: "loved the science", at: expect.any(String) }]);
     b = await ops.rateBook(B, ids[0]!, 2, "n".repeat(300));

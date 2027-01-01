@@ -77,9 +77,9 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
 - **Reading state**: a picked book is "We're reading" until `setDone`; `finishedBy[]` per person
   (`markFinished`), `meetingAt` (`setMeeting`). `unpickBook` clears all of it. `splitShelf` gives
   `reading` (picked, not done) and `read` (done). History shows Read; Now shows the current read.
-- **Ratings**: `Book.ratings: {by, stars 1–5, note ≤200, at}[]`, one per person (`rateBook`; stars
+- **Ratings**: `Book.ratings: {by, stars ½–5 in half steps (`isValidStars`), note ≤200, at}[]`, one per person (`rateBook`; stars
   null clears). Only for picked books; `unpickBook` wipes them. `shared/ratings.ts summarizeRatings`
-  for the average. UI: `Ratings.tsx` (`Stars` radiogroup, `RatingsPanel` on ReadingNow + Read
+  for the average. UI: `Stars.tsx` (two half-width radio buttons per star, "3.5 stars"), `Ratings.tsx` ( `RatingsPanel` on ReadingNow + Read
   history, `RatingSummary` chip on picked cards).
 - **Deadlines**: `Round.closesAt` (+ `autoClosed`). Enforced lazily in `ops.autoCloseDue()`, run
   by the handler before `listRounds`/`roundDetail`: a due round with ≥1 ballot closes to

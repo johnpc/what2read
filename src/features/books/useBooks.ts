@@ -122,7 +122,8 @@ export function useRateBook() {
   return useBooksMutation<{ bookId: string; stars: number | null; note: string }>(
     async ({ bookId, stars, note }) => {
       const b = await rateBook(me, bookId, stars, note);
-      if (stars) useToastStore.getState().ok(`Rated “${b.title}” ${stars}★`);
+      if (stars)
+        useToastStore.getState().ok(`Rated “${b.title}” ${Number.isInteger(stars) ? stars : stars.toFixed(1)}★`);
       return b;
     },
     (list, { bookId, stars, note }) =>

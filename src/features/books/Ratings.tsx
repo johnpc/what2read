@@ -1,53 +1,12 @@
 import { useState } from "react";
 import type { Book } from "@shared/types";
 import { RATING_NOTE_MAX } from "@shared/types";
-import { STAR_WORDS, summarizeRatings } from "@shared/ratings";
+import { starsLabel, starWord, summarizeRatings } from "@shared/ratings";
+import { Stars } from "./Stars";
+export { Stars } from "./Stars";
 import { useRateBook } from "./useBooks";
 import { useIdentity } from "@/features/access/useName";
 import { Who } from "@/components/Avatar";
-
-/** Five tappable stars. `value` 0 = none. */
-export function Stars({
-  value,
-  onPick,
-  size = "text-2xl",
-}: {
-  value: number;
-  onPick?: (n: number) => void;
-  size?: string;
-}) {
-  const [hover, setHover] = useState(0);
-  const shown = hover || value;
-  return (
-    <span
-      className={`inline-flex ${size} leading-none`}
-      role={onPick ? "radiogroup" : undefined}
-      aria-label={onPick ? "Your rating" : undefined}
-    >
-      {[1, 2, 3, 4, 5].map((n) =>
-        onPick ? (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            aria-label={`${n} star${n === 1 ? "" : "s"}`}
-            className={`px-0.5 transition ${n <= shown ? "text-accent" : "text-line"} hover:scale-110`}
-            onMouseEnter={() => setHover(n)}
-            onMouseLeave={() => setHover(0)}
-            onClick={() => onPick(n)}
-          >
-            ★
-          </button>
-        ) : (
-          <span key={n} className={n <= shown ? "text-accent" : "text-line"} aria-hidden="true">
-            ★
-          </span>
-        ),
-      )}
-    </span>
-  );
-}
 
 /** Average + count, compact, for cards. */
 export function RatingSummary({ book }: { book: Book }) {
@@ -55,7 +14,7 @@ export function RatingSummary({ book }: { book: Book }) {
   if (avg === null) return null;
   return (
     <span className="inline-flex items-center gap-1 text-sm" data-testid="rating-summary">
-      <Stars value={Math.round(avg)} size="text-base" />
+      <Stars value={Math.round(avg * 2) / 2} size="text-base" />
       <strong>{avg.toFixed(1)}</strong>
       <span className="text-muted">from {count} of us</span>
     </span>
@@ -76,7 +35,7 @@ export function RatingsPanel({ book }: { book: Book }) {
       <div className="flex flex-wrap items-center gap-3">
         <Stars value={mine?.stars ?? 0} onPick={(n) => rate.mutate({ bookId: book.id, stars: n, note })} />
         <span className="text-sm text-muted">
-          {mine ? `You: ${STAR_WORDS[mine.stars]}` : "Rate it"}
+          {mine ? `You: ${starsLabel(mine.stars)} · ${starWord(mine.stars)}` : "Rate it (halves welcome)"}
           {mine && (
             <>
               {" · "}
@@ -129,14 +88,19 @@ export function RatingsPanel({ book }: { book: Book }) {
             <li className="flex items-start gap-2 text-sm">
               <Who name={me} me={me} />
               <Stars value={mine.stars} size="text-sm" />
-              <span className="text-muted">“{mine.note}”</span>
+              <span className="text-muted">
+                {starsLabel(mine.stars)} · “{mine.note}”
+              </span>
             </li>
           )}
           {others.map((r) => (
             <li key={r.by} className="flex items-start gap-2 text-sm">
               <Who name={r.by} />
               <Stars value={r.stars} size="text-sm" />
-              <span className="text-muted">{r.note ? `“${r.note}”` : STAR_WORDS[r.stars]}</span>
+              <span className="text-muted">
+                {starsLabel(r.stars)}
+                {r.note ? ` · “${r.note}”` : ` · ${starWord(r.stars)}`}
+              </span>
             </li>
           ))}
         </ul>

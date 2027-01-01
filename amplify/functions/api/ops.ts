@@ -2,6 +2,7 @@
 // names who is doing it; roundDetail hides other people's ballots while a secret round is open.
 import { normalizeBallot } from "../../../shared/ballot";
 import { computeResults } from "../../../shared/results";
+import { isValidStars } from "../../../shared/ratings";
 import {
   DESCRIPTION_MAX,
   METHODS_LIST,
@@ -369,7 +370,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       return next;
     },
 
-    /** Rate a picked book 1–5 (null clears yours); one rating per person, latest wins. */
+    /** Rate a picked book ½–5 in half steps (null clears yours); one rating per person, latest wins. */
     async rateBook(meRaw: unknown, bookId: unknown, starsRaw: unknown, noteRaw: unknown): Promise<Book> {
       const me = member(meRaw);
       const book = (await oneBook(String(bookId))) ?? fail("no such book");
@@ -381,7 +382,7 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
         return next;
       }
       const stars = Number(starsRaw);
-      if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail("stars must be 1 to 5");
+      if (!isValidStars(stars)) fail("stars must be ½ to 5, in half steps");
       const next = {
         ...book,
         ratings: [...others, { by: me, stars, note: text(noteRaw, RATING_NOTE_MAX, "note", false), at: now() }],

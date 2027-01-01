@@ -42,6 +42,7 @@ export type Book = {
   createdAt: string;
 };
 
+/** `stars` is 0.5–5 in half steps. */
 export type Rating = { by: string; stars: number; note: string; at: string };
 export const RATING_NOTE_MAX = 200;
 
