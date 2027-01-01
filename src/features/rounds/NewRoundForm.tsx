@@ -43,6 +43,23 @@ export function NewRoundForm() {
           <input type="checkbox" checked={f.secret} onChange={(e) => f.setSecret(e.target.checked)} />
           Secret ballot (hide everyone&apos;s choices until the round closes)
         </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Deadline (optional)
+          <input
+            type="datetime-local"
+            className="input max-w-64"
+            value={f.closesAt}
+            onChange={(e) => f.setClosesAt(e.target.value)}
+            aria-label="Deadline"
+          />
+          <span className="text-xs text-muted">
+            {f.deadlineInPast ? (
+              <span className="text-danger">That&apos;s in the past.</span>
+            ) : (
+              "When it passes, the round closes itself to the leader (ties go to the tally's first)."
+            )}
+          </span>
+        </label>
       </div>
 
       <section>

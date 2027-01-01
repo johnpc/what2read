@@ -2,11 +2,12 @@ import { Link } from "react-router";
 import type { Round } from "@shared/types";
 import { METHODS } from "@shared/ballot";
 import { useBooks } from "@/features/books/useBooks";
+import { whenPhrase } from "@/features/home/nextUp";
 
 export function RoundList({ rounds, emptyText }: { rounds: Round[]; emptyText: string }) {
   const { books } = useBooks();
   const titleOf = (id: string | null): string => books.find((b) => b.id === id)?.title ?? "";
-  if (rounds.length === 0) return <p className="text-muted">{emptyText}</p>;
+  if (rounds.length === 0) return emptyText ? <p className="text-muted">{emptyText}</p> : null;
   return (
     <ul className="flex flex-col gap-2">
       {rounds.map((r) => (
@@ -17,6 +18,8 @@ export function RoundList({ rounds, emptyText }: { rounds: Round[]; emptyText: s
               <p className="text-xs text-muted">
                 {METHODS.find((m) => m.id === r.method)?.name} · started by {r.createdBy} ·{" "}
                 {new Date(r.createdAt).toLocaleDateString()}
+                {r.status === "open" && r.closesAt ? ` · closes ${whenPhrase(r.closesAt)}` : ""}
+                {r.autoClosed ? " · auto-closed" : ""}
               </p>
             </div>
             <div className="text-right text-sm">

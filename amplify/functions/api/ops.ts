@@ -1,6 +1,7 @@
 // The app's API, as the Postgres functions were in what2play: every write validates its input and
 // names who is doing it; roundDetail hides other people's ballots while a secret round is open.
 import { normalizeBallot } from "../../../shared/ballot";
+import { computeResults } from "../../../shared/results";
 import {
   DESCRIPTION_MAX,
   METHODS_LIST,
@@ -67,19 +68,46 @@ export function bookFromInput(input: unknown, me: string, id: string, now: strin
     addedBy: me,
     nominatedBy: null,
     pickedAt: null,
+    finishedBy: [],
+    doneAt: null,
+    meetingAt: null,
     createdAt: now,
   };
 }
+
+const optIso = (v: unknown): string | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const d = new Date(String(v));
+  if (Number.isNaN(d.getTime())) fail("bad date");
+  return d.toISOString();
+};
 
 /**
  * Rows written before the one-nomination model (2026-12-31) have `nominatedBy` = the person who
  * added the book and no `addedBy`. They become suggestion-bin entries added by that person; the
  * nominator can line one up again. Returns null when the row is already current.
  */
-export function migrateLegacyBook(raw: Book | (Omit<Book, "addedBy"> & { addedBy?: unknown })): Book | null {
-  if (typeof raw.addedBy === "string" && raw.addedBy.length > 0) return null;
-  const legacyNominator = typeof raw.nominatedBy === "string" && raw.nominatedBy ? raw.nominatedBy : "Someone";
-  return { ...(raw as Book), addedBy: legacyNominator, nominatedBy: null };
+export function migrateLegacyBook(raw: Book | (Partial<Book> & { id: string })): Book | null {
+  const b = raw as Partial<Book> & { id: string };
+  const missingAdded = typeof b.addedBy !== "string" || b.addedBy.length === 0;
+  const missingReading = !Array.isArray(b.finishedBy) || b.doneAt === undefined || b.meetingAt === undefined;
+  if (!missingAdded && !missingReading) return null;
+  const legacyNominator = typeof b.nominatedBy === "string" && b.nominatedBy ? b.nominatedBy : "Someone";
+  return {
+    ...(b as Book),
+    addedBy: missingAdded ? legacyNominator : (b.addedBy as string),
+    nominatedBy: missingAdded ? null : (b.nominatedBy ?? null),
+    finishedBy: Array.isArray(b.finishedBy) ? b.finishedBy : [],
+    doneAt: b.doneAt ?? null,
+    meetingAt: b.meetingAt ?? null,
+  };
+}
+
+/** Rounds created before deadlines existed. */
+export function migrateLegacyRound(raw: Round | (Partial<Round> & { id: string })): Round | null {
+  const r = raw as Partial<Round> & { id: string };
+  if (r.closesAt !== undefined && typeof r.autoClosed === "boolean") return null;
+  return { ...(r as Round), closesAt: r.closesAt ?? null, autoClosed: r.autoClosed ?? false };
 }
 
 export function makeOps({ store, now = () => new Date().toISOString(), id = () => crypto.randomUUID() }: Deps) {
@@ -106,8 +134,39 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     return migrated ?? b;
   };
 
+  const allRounds = async (): Promise<Round[]> => (await store.listRounds()).map((r) => migrateLegacyRound(r) ?? r);
+  const oneRound = async (roundId: string): Promise<Round | null> => {
+    const r = await store.getRound(roundId);
+    return r ? (migrateLegacyRound(r) ?? r) : null;
+  };
+
+  const closeWith = async (round: Round, winner: string, auto: boolean): Promise<void> => {
+    const t = now();
+    await store.putRound({ ...round, status: "closed", closedAt: t, winnerBookId: winner, autoClosed: auto });
+    const book = await oneBook(winner);
+    if (book && book.pickedAt === null) await store.putBook({ ...book, pickedAt: t });
+  };
+
+  /**
+   * Deadlines are enforced lazily: whoever reads next closes every due round to its leader (ties:
+   * the tally's first). A due round nobody voted in stays open. Returns the ids closed.
+   */
+  const autoCloseDue = async (): Promise<string[]> => {
+    const t = now();
+    const closed: string[] = [];
+    for (const r of await allRounds()) {
+      if (r.status !== "open" || !r.closesAt || r.closesAt > t) continue;
+      const ballots = await store.listBallots(r.id);
+      const winner = computeResults(r.method, r.bookIds, ballots).winners[0];
+      if (!winner) continue;
+      await closeWith(r, winner, true);
+      closed.push(r.id);
+    }
+    return closed;
+  };
+
   const openRound = async (roundId: string): Promise<Round> => {
-    const round = (await store.getRound(roundId)) ?? fail("no such round");
+    const round = (await oneRound(roundId)) ?? fail("no such round");
     if (round.status !== "open") fail("round is closed");
     return round;
   };
@@ -187,17 +246,27 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
     async unpickBook(bookId: unknown): Promise<boolean> {
       const book = (await oneBook(String(bookId))) ?? fail("no such book");
       // Back to the suggestion bin: whoever nominated it last time may have moved on.
-      if (book.pickedAt !== null) await store.putBook({ ...book, pickedAt: null, nominatedBy: null });
+      if (book.pickedAt !== null)
+        await store.putBook({
+          ...book,
+          pickedAt: null,
+          nominatedBy: null,
+          finishedBy: [],
+          doneAt: null,
+          meetingAt: null,
+        });
       return true;
     },
 
+    autoCloseDue,
+
     async listRounds(): Promise<Round[]> {
-      return byNewest(await store.listRounds());
+      return byNewest(await allRounds());
     },
 
     async roundDetail(meRaw: unknown, roundId: unknown): Promise<RoundDetail> {
       const me = member(meRaw);
-      const round = (await store.getRound(String(roundId))) ?? fail("no such round");
+      const round = (await oneRound(String(roundId))) ?? fail("no such round");
       const all = [...(await store.listBallots(round.id))].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
       const reveal = round.status === "closed" || !round.secret;
       return {
@@ -214,8 +283,11 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       method: unknown,
       secret: unknown,
       bookIds: unknown,
+      closesAtRaw?: unknown,
     ): Promise<string> {
       const me = member(meRaw);
+      const closesAt = optIso(closesAtRaw);
+      if (closesAt && closesAt <= now()) fail("the deadline must be in the future");
       if (!METHODS_LIST.includes(method as VotingMethod)) fail("unknown voting method");
       const ids = [...new Set(strs(bookIds, 200))];
       if (ids.length < 2) fail("a round needs at least 2 books");
@@ -234,6 +306,8 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
         createdBy: me,
         bookIds: ids,
         winnerBookId: null,
+        closesAt,
+        autoClosed: false,
         createdAt: now(),
         closedAt: null,
       };
@@ -266,16 +340,41 @@ export function makeOps({ store, now = () => new Date().toISOString(), id = () =
       const round = await openRound(String(roundId));
       const winner = String(winnerBookId);
       if (!round.bookIds.includes(winner)) fail("winner is not in this round");
-      const t = now();
-      await store.putRound({ ...round, status: "closed", closedAt: t, winnerBookId: winner });
-      const book = await oneBook(winner);
-      if (book && book.pickedAt === null) await store.putBook({ ...book, pickedAt: t });
+      await closeWith(round, winner, false);
       return true;
+    },
+
+    /** While the club reads a picked book: each person marks their own progress. */
+    async markFinished(meRaw: unknown, bookId: unknown, finished: unknown): Promise<Book> {
+      const me = member(meRaw);
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
+      if (book.pickedAt === null) fail("the club isn't reading that book");
+      const others = book.finishedBy.filter((n) => n !== me);
+      const next = { ...book, finishedBy: finished === true ? [...others, me] : others };
+      await store.putBook(next);
+      return next;
+    },
+
+    /** The club is done with the read (or takes that back). Anyone may. */
+    async setDone(bookId: unknown, done: unknown): Promise<Book> {
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
+      if (book.pickedAt === null) fail("the club isn't reading that book");
+      const next = { ...book, doneAt: done === true ? (book.doneAt ?? now()) : null };
+      await store.putBook(next);
+      return next;
+    },
+
+    async setMeeting(bookId: unknown, meetingAt: unknown): Promise<Book> {
+      const book = (await oneBook(String(bookId))) ?? fail("no such book");
+      if (book.pickedAt === null) fail("the club isn't reading that book");
+      const next = { ...book, meetingAt: optIso(meetingAt) };
+      await store.putBook(next);
+      return next;
     },
 
     async deleteRound(meRaw: unknown, roundId: unknown): Promise<boolean> {
       const me = member(meRaw);
-      const round = (await store.getRound(String(roundId))) ?? fail("no such round");
+      const round = (await oneRound(String(roundId))) ?? fail("no such round");
       if (round.createdBy !== me || round.status !== "open") fail("only the creator can delete an open round");
       await store.deleteBallots(round.id);
       await store.deleteRound(round.id);

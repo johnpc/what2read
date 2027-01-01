@@ -71,6 +71,16 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   are NOT allowed with guest auth, which is why it's a model.
 - Mutations invalidate on **settle**, not just success: a failed optimistic write's rollback can
   itself be stale (the round closed under you) and must be replaced by a refetch.
+- **Reading state**: a picked book is "We're reading" until `setDone`; `finishedBy[]` per person
+  (`markFinished`), `meetingAt` (`setMeeting`). `unpickBook` clears all of it. `splitShelf` gives
+  `reading` (picked, not done) and `read` (done). History shows Read; Now shows the current read.
+- **Deadlines**: `Round.closesAt` (+ `autoClosed`). Enforced lazily in `ops.autoCloseDue()`, run
+  by the handler before `listRounds`/`roundDetail`: a due round with ≥1 ballot closes to
+  `computeResults().winners[0]`; one nobody voted in stays open. No scheduler to operate.
+- Home = `nextUp()` strip (vote → reading → ready → empty) + `SlotHero` (your slot) + others'
+  nominations + `BinShelf` (cards ≤6, cover shelf above) + `ReadingNow`. `VoteBar` is global.
+  Swaps go through `ReplaceSheet` (both covers), never `window.confirm`. Enter in the nominate
+  form = bin. Theme tokens are CSS variables (`html[data-theme]`, `src/lib/theme.ts`).
 - Explore (`exploreBooks`): sections trending (`books_trending` ids → `books`), new (release_date
   last 92 d), hot (this year), mostRead, mostRated, topRated (≥5000 ratings); filters are a Hasura
   `where` (`shared/explore.ts buildWhere`) plus a client-side `matchesFilters` pass, because
@@ -125,6 +135,11 @@ MutationCache toast; reconcile by polling (`refetchInterval`), there is no realt
   update had already delivered (dedupe by id); a failed ballot save rolled back to a stale "open"
   round and hid the close until the next poll (invalidate on settle); Explore lost its filters on
   Back (state moved to the URL).
+- 2027-01-01 John: "do all of these" on the UX brainstorm. Shipped 19 of 20 (next-up strip, slot
+  hero, vote bar, drag ranking, swap sheet, bin shelf, card chips/expand, round page order + Close
+  behind a button, pitch as subtitle, reading state, deadlines + waiting-on, length balance +
+  presets, avatars, light theme, bottom tabs, copy, empty-state art + first-run, neutral toasts,
+  Enter = bin). Skipped #13 (friends' Hardcover want-to-read needs per-user Hardcover auth).
 - 2026-12-31 `npm ci` vs bundled deps: npm 11 writes a lock that misses nested _bundled_ entries
   under `@aws-amplify/{graphql-api,data}-construct` (toolkit-lib 1.19.0, @opentelemetry/core
   2.0.0), so `npm ci` fails in Amplify's build. Fix: run `npm install` a second time over the

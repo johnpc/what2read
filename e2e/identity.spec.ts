@@ -13,10 +13,10 @@ test("a name is required, trimmed, remembered on the device and shown in the nav
   await expect(submit).toBeDisabled();
   await page.getByLabel("Your name").fill("  Alice   Reader ");
   await submit.click();
-  await expect(page.getByRole("link", { name: "Who am I" })).toHaveText("Alice Reader");
+  await expect(page.getByRole("link", { name: "Who am I" }).locator(".truncate")).toHaveText("Alice Reader");
   await page.reload();
-  await expect(page.getByRole("link", { name: "Who am I" })).toHaveText("Alice Reader");
-  await expect(page.getByText("The shelf")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Who am I" }).locator(".truncate")).toHaveText("Alice Reader");
+  await expect(page.getByTestId("slot-hero")).toBeVisible();
 });
 
 test("forgetting the device asks again and offers the previous name; switching works from /who", async ({ page }) => {
@@ -27,14 +27,14 @@ test("forgetting the device asks again and offers the previous name; switching w
   await expect(page.getByText("Voting as")).toBeVisible();
   await page.getByLabel("Another name").fill("Bob");
   await page.getByRole("button", { name: "Switch" }).click();
-  await expect(page.getByRole("link", { name: "Who am I" })).toHaveText("Bob");
+  await expect(page.getByRole("link", { name: "Who am I" }).locator(".truncate")).toHaveText("Bob");
   // recent names (this device) are offered back
   await expect(page.getByRole("button", { name: "Alice", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Forget this device" }).click();
   await expect(page.getByRole("heading", { name: "Who are you?" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bob", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Alice", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Who am I" })).toHaveText("Alice");
+  await expect(page.getByRole("link", { name: "Who am I" }).locator(".truncate")).toHaveText("Alice");
 });
 
 test("names already seen in the data are offered to a brand-new device", async ({ browser }) => {
@@ -45,7 +45,7 @@ test("names already seen in the data are offered to a brand-new device", async (
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Zed Known" })).toBeVisible();
   await page.getByRole("button", { name: "Zed Known" }).click();
-  await expect(page.getByRole("link", { name: "Who am I" })).toHaveText("Zed Known");
+  await expect(page.getByRole("link", { name: "Who am I" }).locator(".truncate")).toHaveText("Zed Known");
   await fresh.close();
   await api.removeBook("Zed Known", book.id);
 });

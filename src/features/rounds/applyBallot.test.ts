@@ -12,6 +12,8 @@ const detail: RoundDetail = {
     createdBy: "A",
     bookIds: ["a", "b"],
     winnerBookId: null,
+    closesAt: null,
+    autoClosed: false,
     createdAt: "",
     closedAt: null,
   },

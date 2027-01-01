@@ -1,5 +1,6 @@
 import type { Ballot, Book, VotingMethod } from "@shared/types";
 import { describeBallot } from "@shared/describeBallot";
+import { Who } from "@/components/Avatar";
 
 type Props = { method: VotingMethod; ballots: Ballot[]; booksById: Map<string, Book>; me: string };
 
@@ -17,8 +18,7 @@ export function BallotsPanel({ method, ballots, booksById, me }: Props) {
         return (
           <li key={b.voter} className="rounded-xl border border-line bg-panel-2 p-3" data-testid="ballot-card">
             <p className="mb-2 font-semibold">
-              {b.voter}
-              {b.voter === me && <span className="ml-1 text-xs font-normal text-muted">(you)</span>}
+              <Who name={b.voter} me={me} />
             </p>
             {lines.length === 0 ? (
               <p className="text-sm text-muted">left it blank</p>

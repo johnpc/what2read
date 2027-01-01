@@ -9,13 +9,15 @@ export type Player = { name: string; context: BrowserContext; page: Page };
 /** A fresh browser profile that has typed its name once. */
 export async function join(browser: Browser, name: string, path = "/"): Promise<Player> {
   const context = await browser.newContext();
+  // Every test player has seen the intro; one test covers it explicitly.
+  await context.addInitScript(() => localStorage.setItem("what2read.seen-intro", "1"));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(path);
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "That's me" }).click();
-  await expect(page.getByRole("link", { name: "Who am I" })).toHaveText(name);
+  await expect(page.getByRole("link", { name: "Who am I" }).locator(".truncate")).toHaveText(name);
   expect(errors, "no uncaught page errors while joining").toEqual([]);
   return { name, context, page };
 }
@@ -40,8 +42,24 @@ export async function nominateManual(
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }
 
-/** A shelf card by title, wherever it sits. */
-export const card = (page: Page, title: string) => page.locator(".card", { hasText: title }).first();
+/** A shelf card by title, wherever it sits (hero, nominations, bin, reading-now). */
+export const card = (page: Page, title: string) => page.locator("main .card", { hasText: title }).first();
+
+/** The top-nav link (the mobile tab bar duplicates the names). */
+export const navLink = (page: Page, name: string) => page.locator("header").getByRole("link", { name, exact: true });
+
+/** Round cards in lists (the floating vote bar is also an `a.card`). */
+export const roundCard = (page: Page, title: string) => page.locator("main a.card", { hasText: title });
+
+/** In a ranked ballot, the "still to place" button for a title (ranked rows aren't buttons). */
+export const placeNext = (page: Page, title: string) => page.locator("ul").getByRole("button", { name: title });
+
+/** Opens the collapsed close panel on a round page. */
+export async function openClosePanel(page: Page): Promise<void> {
+  const closeBtn = page.getByRole("button", { name: "Close…" });
+  if (await closeBtn.isVisible()) await closeBtn.click();
+  await expect(page.getByRole("heading", { name: "Close the round" })).toBeVisible();
+}
 
 /** Start a round over exactly the given book titles (deselecting everything else on the shelf). */
 export async function startRound(

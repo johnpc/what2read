@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { api, cleanupE2E } from "./api";
-import { join, leave, stamp, startRound, TAG } from "./players";
+import { join, leave, navLink, openClosePanel, roundCard, stamp, startRound, TAG } from "./players";
 
 test.beforeEach(async () => cleanupE2E(TAG));
 test.afterAll(async () => cleanupE2E(TAG));
@@ -11,7 +11,7 @@ const LIVE = { timeout: 6_000 };
 test("nominations, rounds, votes, closes and deletes reach every open tab without a reload", async ({ browser }) => {
   const tag = stamp();
   const [alice, bob] = await Promise.all([join(browser, "Alice"), join(browser, "Bob")]);
-  await expect(bob.page.getByText("The shelf")).toBeVisible();
+  await expect(bob.page.getByTestId("slot-hero")).toBeVisible();
 
   // Alice and Carol nominate (through the API, as other devices would); Bob's shelf grows on its own.
   const a = await api.nominate("Alice", { title: `${tag} Live A` });
@@ -35,10 +35,11 @@ test("nominations, rounds, votes, closes and deletes reach every open tab withou
     secret: false,
     books: [`${tag} Live A`, `${tag} Live B2`],
   });
-  await expect(bob.page.locator("a.card", { hasText: `${tag} live round` })).toContainText("voting open", LIVE);
+  await expect(roundCard(bob.page, `${tag} live round`)).toContainText("voting open", LIVE);
+  await expect(bob.page.getByTestId("next-up")).toContainText("You haven't voted yet");
 
   // Bob votes; Alice's voter chips and live tally update instantly.
-  await bob.page.locator("a.card", { hasText: `${tag} live round` }).click();
+  await roundCard(bob.page, `${tag} live round`).click();
   await bob.page.getByRole("checkbox", { name: `${tag} Live A` }).check();
   await expect(alice.page.getByLabel("Who has voted")).toContainText("Bob", LIVE);
   const tally = alice.page.locator("section", { hasText: "Live tally" });
@@ -48,11 +49,13 @@ test("nominations, rounds, votes, closes and deletes reach every open tab withou
   await expect(ballots.getByTestId("ballot-card").filter({ hasText: "Bob" })).toContainText(`${tag} Live A`, LIVE);
 
   // Alice closes; Bob's round page flips to the winner without a reload, and the shelf shrinks.
+  await openClosePanel(alice.page);
   await alice.page.getByRole("button", { name: "Close & read" }).click();
-  await expect(bob.page.getByText("We're reading")).toBeVisible(LIVE);
-  await bob.page.getByRole("link", { name: "Now" }).click();
-  await expect(bob.page.locator(".card", { hasText: `${tag} Live A` })).toHaveCount(0);
-  await expect(bob.page.locator(".card", { hasText: `${tag} Live B2` })).toBeVisible();
+  await expect(bob.page.getByText("We're reading").first()).toBeVisible(LIVE);
+  await navLink(bob.page, "Now").click();
+  await expect(bob.page.getByTestId("nominations")).not.toContainText(`${tag} Live A`);
+  await expect(bob.page.getByTestId("reading-now")).toContainText(`${tag} Live A`);
+  await expect(bob.page.getByTestId("nominations").locator(".card", { hasText: `${tag} Live B2` })).toBeVisible();
 
   // Someone puts the book back from History: it returns to the bin live, and Alice lines it up again.
   await api.unpick(a.id);

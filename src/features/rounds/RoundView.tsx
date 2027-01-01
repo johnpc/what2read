@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRoundDetail } from "./useRounds";
 import { CloseRoundPanel } from "./CloseRoundPanel";
 import { useBallot } from "./useBallot";
@@ -12,7 +12,10 @@ import { useBooks } from "@/features/books/useBooks";
 import { useIdentity } from "@/features/access/useName";
 import { BookCard } from "@/features/books/BookCard";
 import { LoadState } from "@/components/LoadState";
+import { Who } from "@/components/Avatar";
+import { whenPhrase } from "@/features/home/nextUp";
 import type { Book, RoundDetail } from "@shared/types";
+import { participants } from "./participants";
 
 export function RoundView({ roundId }: { roundId: string }) {
   const detail = useRoundDetail(roundId);
@@ -32,6 +35,7 @@ export function RoundView({ roundId }: { roundId: string }) {
 function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<string, Book> }) {
   const { round } = detail;
   const { me } = useIdentity();
+  const [closing, setClosing] = useState(false);
   const method = METHODS.find((m) => m.id === round.method);
   const results = useMemo(
     () => computeResults(round.method, detail.bookIds, detail.ballots),
@@ -39,6 +43,8 @@ function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<
   );
   const showResults = round.status === "closed" || !round.secret;
   const winner = round.winnerBookId ? booksById.get(round.winnerBookId) : undefined;
+  const voted = new Set(detail.voters.map((v) => v.voter));
+  const waitingOn = participants(detail, booksById).filter((n) => !voted.has(n));
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,6 +52,8 @@ function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<
         <div>
           <p className="text-sm text-muted">
             {method?.name} · {round.secret ? "secret ballot" : "open ballot"} · {round.status}
+            {round.status === "open" && round.closesAt ? ` · closes ${whenPhrase(round.closesAt)}` : ""}
+            {round.autoClosed ? " · closed automatically at the deadline" : ""}
           </p>
           <h1 className="text-3xl font-bold">{round.title}</h1>
         </div>
@@ -61,10 +69,21 @@ function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<
       )}
 
       {round.status === "open" && (
-        <section className="card p-5">
+        <section className="card p-5" id="ballot">
           <h2 className="mb-3 text-lg font-semibold">Your ballot</h2>
           <BallotSection detail={detail} booksById={booksById} />
         </section>
+      )}
+
+      {round.status === "open" && waitingOn.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted" data-testid="waiting-on">
+          Waiting on
+          {waitingOn.map((n) => (
+            <span key={n} className="chip">
+              <Who name={n} me={me} />
+            </span>
+          ))}
+        </p>
       )}
 
       {showResults && (
@@ -88,26 +107,38 @@ function RoundBody({ detail, booksById }: { detail: RoundDetail; booksById: Map<
         </section>
       )}
 
-      {round.status === "open" && (
-        <CloseRoundPanel
-          roundId={round.id}
-          winners={results.winners}
-          bookIds={detail.bookIds}
-          booksById={booksById}
-          voterCount={detail.voters.length}
-          canDelete={round.createdBy === me}
-        />
-      )}
-
       <section>
         <h2 className="mb-3 text-lg font-semibold">The books</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {detail.bookIds.map((id) => {
             const book = booksById.get(id);
-            return book ? <BookCard key={id} book={book} compact showWho /> : null;
+            return book ? <BookCard key={id} book={book} compact expandable showWho /> : null;
           })}
         </div>
       </section>
+
+      {round.status === "open" &&
+        (closing ? (
+          <CloseRoundPanel
+            roundId={round.id}
+            winners={results.winners}
+            bookIds={detail.bookIds}
+            booksById={booksById}
+            voterCount={detail.voters.length}
+            canDelete={round.createdBy === me}
+          />
+        ) : (
+          <div className="flex items-center justify-between text-sm text-muted">
+            <span>
+              {round.closesAt
+                ? `Closes itself ${whenPhrase(round.closesAt)}; anyone may close it sooner.`
+                : "Anyone may close the round once enough people have voted."}
+            </span>
+            <button type="button" className="btn-ghost px-3 py-1 text-xs" onClick={() => setClosing(true)}>
+              Close…
+            </button>
+          </div>
+        ))}
     </div>
   );
 }

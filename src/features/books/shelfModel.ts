@@ -4,11 +4,28 @@ import type { Book } from "@shared/types";
 export function splitShelf(books: Book[], me: string | null) {
   const unpicked = books.filter((b) => b.pickedAt === null);
   const nominations = unpicked.filter((b) => b.nominatedBy !== null);
+  const picked = books.filter((b) => b.pickedAt !== null);
+  const byPicked = (a: Book, b: Book) => (b.pickedAt ?? "").localeCompare(a.pickedAt ?? "");
   return {
     nominations,
     bin: unpicked.filter((b) => b.nominatedBy === null),
-    picked: books.filter((b) => b.pickedAt !== null),
+    picked,
+    /** What the club is reading now (picked, not yet marked done), newest pick first. */
+    reading: picked.filter((b) => b.doneAt === null).sort(byPicked),
+    /** Finished reads, most recent first. */
+    read: picked.filter((b) => b.doneAt !== null).sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")),
     mine: me ? (nominations.find((b) => b.nominatedBy === me) ?? null) : null,
+  };
+}
+
+/** Total and average audiobook length of a set of books, for the "length balance" line. */
+export function lengthBalance(books: Book[]): { withLength: number; totalSeconds: number; avgSeconds: number } {
+  const lengths = books.map((b) => b.audioSeconds ?? 0).filter((s) => s > 0);
+  const total = lengths.reduce((a, b) => a + b, 0);
+  return {
+    withLength: lengths.length,
+    totalSeconds: total,
+    avgSeconds: lengths.length ? Math.round(total / lengths.length) : 0,
   };
 }
 

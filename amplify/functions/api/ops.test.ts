@@ -242,3 +242,71 @@ describe("legacy rows (before the one-nomination model)", () => {
     expect((await ops.listBooks())[0]).toMatchObject({ addedBy: "Someone", nominatedBy: null });
   });
 });
+
+describe("reading now and deadlines", () => {
+  let ids: string[];
+  beforeEach(async () => {
+    ids = [];
+    for (const [who, t] of [
+      [A, "One"],
+      [B, "Two"],
+    ] as const)
+      ids.push((await ops.nominateBook(who, book(t), "vote")).id);
+  });
+
+  it("finished marks, club done, meeting date; only for the current read; unpick clears them", async () => {
+    await expect(ops.markFinished(A, ids[0]!, true)).rejects.toThrow(/isn't reading/);
+    const r = await ops.createRound(A, "r", "approval", false, ids);
+    await ops.castBallot(A, r, { approved: [ids[0]] });
+    await ops.closeRound(r, ids[0]!);
+    expect((await ops.markFinished(A, ids[0]!, true)).finishedBy).toEqual([A]);
+    expect((await ops.markFinished(B, ids[0]!, true)).finishedBy).toEqual([A, B]);
+    expect((await ops.markFinished(A, ids[0]!, false)).finishedBy).toEqual([B]);
+    const met = await ops.setMeeting(ids[0]!, "2027-01-15T19:30:00-05:00");
+    expect(met.meetingAt).toBe("2027-01-16T00:30:00.000Z");
+    await expect(ops.setMeeting(ids[0]!, "not a date")).rejects.toThrow(/bad date/);
+    expect((await ops.setMeeting(ids[0]!, null)).meetingAt).toBeNull();
+    const done = await ops.setDone(ids[0]!, true);
+    expect(done.doneAt).not.toBeNull();
+    expect((await ops.setDone(ids[0]!, true)).doneAt).toBe(done.doneAt); // idempotent
+    expect((await ops.setDone(ids[0]!, false)).doneAt).toBeNull();
+    await ops.setDone(ids[0]!, true);
+    await ops.unpickBook(ids[0]!);
+    expect(await store.getBook(ids[0]!)).toMatchObject({
+      pickedAt: null,
+      finishedBy: [],
+      doneAt: null,
+      meetingAt: null,
+    });
+  });
+
+  it("a deadline in the past is refused; a due round auto-closes to the leader on the next read", async () => {
+    await expect(ops.createRound(A, "r", "approval", false, ids, "2020-01-01T00:00:00Z")).rejects.toThrow(/future/);
+    await expect(ops.createRound(A, "r", "approval", false, ids, "garbage")).rejects.toThrow(/bad date/);
+    const r = await ops.createRound(A, "r", "approval", false, ids, "2026-12-31T00:00:30.000Z");
+    expect((await ops.listRounds())[0]).toMatchObject({
+      closesAt: "2026-12-31T00:00:30.000Z",
+      autoClosed: false,
+      status: "open",
+    });
+    // Nobody voted: stays open even when due.
+    n = 40;
+    expect(await ops.autoCloseDue()).toEqual([]);
+    expect((await ops.listRounds())[0]!.status).toBe("open");
+    await ops.castBallot(B, r, { approved: [ids[1]] });
+    expect(await ops.autoCloseDue()).toEqual([r]);
+    const after = await ops.roundDetail(A, r);
+    expect(after.round).toMatchObject({ status: "closed", autoClosed: true, winnerBookId: ids[1] });
+    expect((await store.getBook(ids[1]!))?.pickedAt).not.toBeNull();
+    expect(await ops.autoCloseDue()).toEqual([]);
+  });
+
+  it("legacy rounds without deadline fields still read", async () => {
+    const r = await ops.createRound(A, "r", "approval", false, ids);
+    const raw = store.rounds.get(r)!;
+    const { closesAt: _c, autoClosed: _a, ...legacy } = raw;
+    store.rounds.set(r, legacy as never);
+    expect((await ops.listRounds())[0]).toMatchObject({ closesAt: null, autoClosed: false });
+    expect((await ops.roundDetail(A, r)).round.autoClosed).toBe(false);
+  });
+});

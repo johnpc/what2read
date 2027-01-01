@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { cleanupE2E } from "./api";
-import { join, leave, TAG } from "./players";
+import { join, leave, navLink, TAG } from "./players";
 
 test.afterAll(async () => cleanupE2E(TAG));
 
 test("Explore: sections load, filters hold, Nominate pre-fills the form from Hardcover", async ({ browser }) => {
   const alice = await join(browser, "Alice");
   const { page } = alice;
-  await page.getByRole("link", { name: "Explore" }).click();
+  await navLink(page, "Explore").click();
   await expect(page.getByRole("heading", { name: "Trending now" })).toBeVisible();
   const hits = page.getByTestId("explore-hit");
   await expect(hits.first()).toBeVisible({ timeout: 30_000 });
@@ -62,6 +62,12 @@ test("Explore: sections load, filters hold, Nominate pre-fills the form from Har
   // Clear filters empties the badge; sections stay usable; empty state shows for impossible filters.
   await page.getByRole("button", { name: /Clear filters/ }).click();
   await expect(page.getByRole("button", { name: "Clear filters", exact: true })).toBeDisabled();
+  // Length presets set both bounds at once and toggle off.
+  await page.getByRole("button", { name: "Medium 8–14h" }).click();
+  await expect(page.getByLabel("Audiobook ≥ hours")).toHaveValue("8");
+  await expect(page.getByLabel("Audiobook ≤ hours")).toHaveValue("14");
+  await page.getByRole("button", { name: "Medium 8–14h" }).click();
+  await expect(page.getByLabel("Audiobook ≥ hours")).toHaveValue("");
   await page.getByLabel("Audiobook ≥ hours").fill("900");
   await expect(page.getByText("Nothing matches those filters")).toBeVisible({ timeout: 30_000 });
   await leave(alice);

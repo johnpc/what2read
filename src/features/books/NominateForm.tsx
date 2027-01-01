@@ -1,6 +1,7 @@
 import type { BookDetail } from "@shared/types";
 import { formatDuration, formatRating } from "@shared/format";
 import { useNominateForm } from "./useNominateForm";
+import { ReplaceSheet } from "./ReplaceSheet";
 
 type Props = { detail: BookDetail | null; onBack: () => void };
 
@@ -10,9 +11,10 @@ export function NominateForm({ detail, onBack }: Props) {
   return (
     <form
       className="card flex flex-col gap-4 p-5"
+      // Enter defaults to the safe choice: the suggestion bin, never a silent swap of your nomination.
       onSubmit={(e) => {
         e.preventDefault();
-        void f.submit("vote");
+        void f.submit("bin");
       }}
     >
       {detail && (
@@ -80,14 +82,22 @@ export function NominateForm({ detail, onBack }: Props) {
           ← Back
         </button>
         <div className="flex gap-2">
-          <button type="button" className="btn-ghost" disabled={f.isPending} onClick={() => void f.submit("bin")}>
+          <button type="submit" className="btn-ghost" disabled={f.isPending}>
             Add to the suggestion bin
           </button>
-          <button type="submit" className="btn-primary" disabled={f.isPending}>
-            {f.isPending ? "Adding…" : f.mine ? "Line up for the vote (replace)" : "Line up for the vote"}
+          <button type="button" className="btn-primary" disabled={f.isPending} onClick={() => void f.submit("vote")}>
+            {f.isPending ? "Adding…" : f.mine ? "Line up for the vote (swap)" : "Line up for the vote"}
           </button>
         </div>
       </div>
+      {f.confirming && f.mine && (
+        <ReplaceSheet
+          current={f.mine}
+          next={{ title: f.draft.title.trim(), coverUrl: detail?.coverUrl ?? null, authors: [] }}
+          onCancel={f.cancelSwap}
+          onConfirm={() => void f.confirmSwap()}
+        />
+      )}
     </form>
   );
 }

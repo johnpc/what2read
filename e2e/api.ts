@@ -27,6 +27,21 @@ export const api = {
       await client.mutations.nominateBook({ me, lane, book: JSON.stringify({ authors: [], ...book }) }),
     ) as Book;
   },
+  async createRound(
+    me: string,
+    input: {
+      title: string;
+      method: "approval" | "ranked" | "points";
+      secret: boolean;
+      bookIds: string[];
+      closesAt?: string;
+    },
+  ): Promise<string> {
+    return unwrap(await client.mutations.createRound({ me, ...input }));
+  },
+  async castBallot(me: string, roundId: string, payload: unknown): Promise<void> {
+    unwrap(await client.mutations.castBallot({ me, roundId, payload: JSON.stringify(payload) }));
+  },
   async promote(me: string, bookId: string): Promise<void> {
     unwrap(await client.mutations.promoteBook({ me, bookId }));
   },
@@ -54,7 +69,11 @@ export const api = {
 /** Remove everything the e2e suite ever created: tagged books (picked ones first go back on the shelf). */
 export async function cleanupE2E(tag: string): Promise<void> {
   const [rounds, books] = await Promise.all([api.listRounds(), api.listBooks()]);
-  const tagged = new Set(books.filter((b) => b.title.includes(tag)).map((b) => b.id));
+  const PLAYERS = new Set(["Alice", "Bob", "Carol", "Dana", "Zed Known", "Mobile Mia"]);
+  // Tagged titles, plus the one real Hardcover book the suite nominates (Project Hail Mary) when a player added it.
+  const tagged = new Set(
+    books.filter((b) => b.title.includes(tag) || (b.hardcoverId === 427578 && PLAYERS.has(b.addedBy))).map((b) => b.id),
+  );
   // Open rounds from the suite: tagged title, or holding a tagged book (a default-titled accident).
   await Promise.all(
     rounds

@@ -22,6 +22,18 @@ export async function withdrawBook(me: string, bookId: string): Promise<Book> {
   return asBook(unwrap(await backend.mutations.withdrawBook({ me, bookId })));
 }
 
+export async function markFinished(me: string, bookId: string, finished: boolean): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.markFinished({ me, bookId, finished })));
+}
+
+export async function setDone(bookId: string, done: boolean): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.setDone({ bookId, done })));
+}
+
+export async function setMeeting(bookId: string, meetingAt: string | null): Promise<Book> {
+  return asBook(unwrap(await backend.mutations.setMeeting({ bookId, meetingAt: meetingAt ?? undefined })));
+}
+
 export async function removeBook(me: string, bookId: string): Promise<void> {
   unwrap(await backend.mutations.removeBook({ me, bookId }));
 }

@@ -2,19 +2,25 @@ import { useState } from "react";
 import { useName } from "./useName";
 import { cleanName } from "./nameStore";
 import { NAME_MAX } from "@shared/types";
+import { useTheme } from "@/lib/theme";
+import { Avatar } from "@/components/Avatar";
 
 /** The "who am I" page: switch name, copy the link, or forget this device. */
 export function YouPanel() {
   const { me, recent, setMe, forget } = useName();
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
+  const [theme, setTheme] = useTheme();
   const link = window.location.origin;
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5">
       <h1 className="text-3xl font-bold">You</h1>
       <div className="card flex flex-col gap-3 p-5">
         <p className="text-sm text-muted">Voting as</p>
-        <p className="text-2xl font-bold">{me}</p>
+        <p className="flex items-center gap-3 text-2xl font-bold">
+          {me && <Avatar name={me} size={36} />}
+          {me}
+        </p>
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -59,6 +65,19 @@ export function YouPanel() {
           }}
         >
           {copied ? "Copied" : "Copy link"}
+        </button>
+      </div>
+      <div className="card flex items-center justify-between gap-3 p-5">
+        <div>
+          <p className="text-sm text-muted">Look</p>
+          <p className="text-sm">{theme === "light" ? "Light paper" : "Dark"}</p>
+        </div>
+        <button
+          className="btn-ghost"
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          aria-label="Toggle theme"
+        >
+          Switch to {theme === "light" ? "dark" : "light"}
         </button>
       </div>
       <button className="btn-danger self-start" onClick={forget}>

@@ -36,6 +36,9 @@ const schema = a
       /** Whose one nomination slot this is; null while it sits in the suggestion bin. */
       nominatedBy: a.string(),
       pickedAt: a.string(),
+      finishedBy: a.string().required().array().required(),
+      doneAt: a.string(),
+      meetingAt: a.string(),
       createdAt: a.string().required(),
     }),
 
@@ -48,6 +51,8 @@ const schema = a
       createdBy: a.string().required(),
       bookIds: a.string().required().array().required(),
       winnerBookId: a.string(),
+      closesAt: a.string(),
+      autoClosed: a.boolean().required(),
       createdAt: a.string().required(),
       closedAt: a.string(),
     }),
@@ -130,6 +135,24 @@ const schema = a
       .returns(a.ref("Change"))
       .handler(a.handler.function(api))
       .authorization(open),
+    markFinished: a
+      .mutation()
+      .arguments({ me: a.string().required(), bookId: a.string().required(), finished: a.boolean().required() })
+      .returns(a.ref("Book"))
+      .handler(a.handler.function(api))
+      .authorization(open),
+    setDone: a
+      .mutation()
+      .arguments({ bookId: a.string().required(), done: a.boolean().required() })
+      .returns(a.ref("Book"))
+      .handler(a.handler.function(api))
+      .authorization(open),
+    setMeeting: a
+      .mutation()
+      .arguments({ bookId: a.string().required(), meetingAt: a.string() })
+      .returns(a.ref("Book"))
+      .handler(a.handler.function(api))
+      .authorization(open),
     unpickBook: a
       .mutation()
       .arguments({ bookId: a.string().required() })
@@ -157,6 +180,7 @@ const schema = a
         method: a.string().required(),
         secret: a.boolean().required(),
         bookIds: a.string().required().array().required(),
+        closesAt: a.string(),
       })
       .returns(a.string())
       .handler(a.handler.function(api))

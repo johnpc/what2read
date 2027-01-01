@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import type { BookDetail, BookInput, Lane } from "@shared/types";
 import { DESCRIPTION_MAX, NOTE_MAX, TITLE_MAX } from "@shared/types";
 import { useBooks, useNominateBook } from "./useBooks";
-import { replaceQuestion } from "./shelfModel";
+import { useToastStore } from "@/components/toastStore";
 
 export type NominateDraft = {
   title: string;
@@ -68,15 +68,46 @@ export function useNominateForm(detail: BookDetail | null) {
 
   const patch = (p: Partial<NominateDraft>): void => setDraft((d) => ({ ...d, ...p }));
 
-  /** `lane` "vote" lines it up as your one nomination (asking before it replaces another). */
-  const submit = async (lane: Lane): Promise<void> => {
-    const problem = validateDraft(draft);
-    if (problem) return setError(problem);
-    if (lane === "vote" && mine && !confirm(replaceQuestion(mine, draft.title.trim()))) return;
+  const [confirming, setConfirming] = useState(false);
+
+  const send = async (lane: Lane): Promise<void> => {
     setError(null);
     await nominate.mutateAsync({ book: toInput(draft, detail), lane });
+    useToastStore
+      .getState()
+      .ok(
+        lane === "vote"
+          ? `Lined up “${draft.title.trim()}” as your nomination`
+          : `Added “${draft.title.trim()}” to the suggestion bin`,
+      );
     void navigate("/");
   };
 
-  return { draft, patch, mine, error: error ?? nominate.error?.message ?? null, submit, isPending: nominate.isPending };
+  /**
+   * `lane` "vote" lines it up as your one nomination; when another book holds the slot, the form
+   * shows the swap sheet first (`confirming`) and `confirmSwap` finishes the job.
+   */
+  const submit = async (lane: Lane): Promise<void> => {
+    const problem = validateDraft(draft);
+    if (problem) return setError(problem);
+    if (lane === "vote" && mine) return setConfirming(true);
+    await send(lane);
+  };
+  const confirmSwap = async (): Promise<void> => {
+    setConfirming(false);
+    await send("vote");
+  };
+  const cancelSwap = (): void => setConfirming(false);
+
+  return {
+    draft,
+    patch,
+    mine,
+    confirming,
+    confirmSwap,
+    cancelSwap,
+    error: error ?? nominate.error?.message ?? null,
+    submit,
+    isPending: nominate.isPending,
+  };
 }

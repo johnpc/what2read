@@ -23,6 +23,9 @@ const book: Book = {
   addedBy: "Alice",
   nominatedBy: null,
   pickedAt: null,
+  finishedBy: [],
+  doneAt: null,
+  meetingAt: null,
   createdAt: "",
 };
 
@@ -43,16 +46,18 @@ describe("BookCard", () => {
   });
 
   it("names the nominator when the book is lined up", () => {
-    render(<BookCard book={{ ...book, nominatedBy: "Bob" }} showWho compact />);
-    expect(screen.getByText("nominated by Bob")).toBeInTheDocument();
+    const { container } = render(<BookCard book={{ ...book, nominatedBy: "Bob" }} showWho compact />);
+    expect(container.textContent).toContain("nominated by");
+    expect(container.textContent).toContain("Bob");
   });
 
   it("shows the audiobook length, pages and rating chips", () => {
-    render(<BookCard book={book} showWho />);
+    const { container } = render(<BookCard book={book} showWho />);
     expect(screen.getByText("🎧 2h")).toBeInTheDocument();
     expect(screen.getByText("300 pages")).toBeInTheDocument();
     expect(screen.getByText("4.2 ★ (12)")).toBeInTheDocument();
-    expect(screen.getByText("added by Alice")).toBeInTheDocument();
+    expect(container.textContent).toContain("added by");
+    expect(container.textContent).toContain("Alice");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

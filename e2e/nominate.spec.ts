@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { api, cleanupE2E } from "./api";
-import { card, eventually, join, leave, nominateManual, stamp, TAG, toast } from "./players";
+import { eventually, join, leave, nominateManual, stamp, TAG, toast } from "./players";
 
 test.beforeEach(async () => cleanupE2E(TAG));
 test.afterAll(async () => cleanupE2E(TAG));
@@ -35,28 +35,32 @@ test("Hardcover search → pick → line up fills the card incl. audiobook lengt
   await expect(page.getByText("One nomination each per vote.")).toBeVisible();
   await page.getByRole("button", { name: "Line up for the vote", exact: true }).click();
 
-  const mine = card(page, "Project Hail Mary");
-  await expect(mine).toBeVisible();
-  await expect(page.getByTestId("nominations")).toContainText("Project Hail Mary");
-  await expect(page.getByTestId("my-nomination")).toContainText("Your nomination: Project Hail Mary");
-  await expect(mine).toContainText("Andy Weir · 2021");
-  await expect(mine).toContainText("16h 11m");
-  await expect(mine).toContainText("476 pages");
-  await expect(mine).toContainText("4.5 ★");
-  await expect(mine).toContainText("a very good alien");
-  await expect(mine).toContainText("nominated by Alice");
-  await expect(mine.getByRole("link", { name: "Hardcover ↗" })).toHaveAttribute(
+  // Alice's own nomination is the hero; the confirmation toast is neutral (status, not alert).
+  await expect(page.getByRole("status")).toContainText("Lined up “Project Hail Mary”");
+  const hero = page.getByTestId("slot-hero");
+  await expect(hero).toContainText("Your nomination");
+  await expect(hero).toContainText("Project Hail Mary");
+  await expect(hero).toContainText("Andy Weir");
+  await expect(hero).toContainText("16h 11m");
+  await expect(hero).toContainText("476 pages");
+  await expect(hero.getByRole("button", { name: "Withdraw to the bin" })).toBeVisible();
+  await expect(page.getByTestId("nominations").locator(".card", { hasText: "Project Hail Mary" })).toHaveCount(0);
+
+  // Bob sees the full card with pitch, rating and link, no withdraw/remove; and can't nominate it twice.
+  await bob.page.goto("/");
+  const bobCard = bob.page.getByTestId("nominations").locator(".card", { hasText: "Project Hail Mary" });
+  await expect(bobCard).toBeVisible();
+  await expect(bobCard).toContainText("Andy Weir · 2021");
+  await expect(bobCard).toContainText("16h 11m");
+  await expect(bobCard).toContainText("4.5 ★");
+  await expect(bobCard).toContainText("a very good alien");
+  await expect(bobCard).toContainText("nominated by");
+  await expect(bobCard).toContainText("Alice");
+  await expect(bobCard.getByRole("link", { name: "Hardcover ↗" })).toHaveAttribute(
     "href",
     /hardcover\.app\/books\/project-hail-mary/,
   );
-  await expect(mine.getByRole("button", { name: "Withdraw to the bin" })).toBeVisible();
-  await expect(mine.getByRole("button", { name: "Remove" })).toHaveCount(0);
-
-  // Bob sees it lined up, can't withdraw it, and can't nominate it twice.
-  await bob.page.goto("/");
-  const bobCard = card(bob.page, "Project Hail Mary");
-  await expect(bobCard).toBeVisible();
-  await expect(bobCard.getByRole("button")).toHaveCount(0);
+  await expect(bobCard.getByRole("button", { name: /Withdraw|Remove/ })).toHaveCount(0);
   await bob.page.goto("/nominate");
   await bob.page.getByLabel("Search books").fill("project hail mary");
   const taken = bob.page.getByRole("button", { name: /^Project Hail Mary Andy Weir/ });
@@ -66,19 +70,21 @@ test("Hardcover search → pick → line up fills the card incl. audiobook lengt
 
   // Alice withdraws it to the bin (now removable), then removes it; Bob's shelf catches up.
   await page.goto("/");
-  await mine.getByRole("button", { name: "Withdraw to the bin" }).click();
+  await hero.getByRole("button", { name: "Withdraw to the bin" }).click();
   await expect(page.getByTestId("bin")).toContainText("Project Hail Mary");
-  await expect(page.getByTestId("my-nomination")).toContainText("You haven't lined up a book");
+  await expect(page.getByTestId("slot-hero")).toContainText("Line up your book");
   const binned = page.getByTestId("bin").locator(".card", { hasText: "Project Hail Mary" });
-  await expect(binned).toContainText("added by Alice");
+  await expect(binned).toContainText("added by");
   await binned.getByRole("button", { name: "Remove" }).click();
-  await expect(page.locator(".card", { hasText: "Project Hail Mary" })).toHaveCount(0);
+  await expect(page.locator("main .card", { hasText: "Project Hail Mary" })).toHaveCount(0);
   await bob.page.goto("/");
-  await expect(bob.page.locator(".card", { hasText: "Project Hail Mary" })).toHaveCount(0);
+  await expect(bob.page.locator("main .card", { hasText: "Project Hail Mary" })).toHaveCount(0);
   await leave(alice, bob);
 });
 
-test("manual entry needs a real title; authors split; the note shows; bin by default", async ({ browser }) => {
+test("manual entry needs a real title; Enter = suggestion bin; authors split; the pitch is the subtitle", async ({
+  browser,
+}) => {
   const alice = await join(browser, "Alice");
   const title = `${stamp()} Manual`;
   await alice.page.goto("/nominate");
@@ -90,68 +96,65 @@ test("manual entry needs a real title; authors split; the note shows; bin by def
   await alice.page.locator("form input").first().fill(title);
   await alice.page.getByPlaceholder("Comma-separated").fill("Ann Author and Ben Writer");
   await alice.page.getByPlaceholder("Pitch it in a sentence").fill("short and sweet");
-  await alice.page.getByRole("button", { name: "Add to the suggestion bin" }).click();
+  // Enter submits to the safe lane: the bin, never a swap.
+  await alice.page.getByPlaceholder("Pitch it in a sentence").press("Enter");
   const c = alice.page.getByTestId("bin").locator(".card", { hasText: title });
   await expect(c).toContainText("Ann Author & Ben Writer");
   await expect(c).toContainText("“short and sweet”");
-  await expect(c).toContainText("added by Alice");
+  await expect(c).toContainText("added by");
   await expect(c.getByRole("link", { name: "Hardcover ↗" })).toHaveCount(0);
-  await expect(alice.page.getByTestId("my-nomination")).toContainText("You haven't lined up a book");
+  await expect(alice.page.getByTestId("slot-hero")).toContainText("Line up your book");
   await leave(alice);
 });
 
-test("one nomination each: lining up another asks, replaces, and sends the old one to the bin", async ({ browser }) => {
+test("one nomination each: the swap sheet shows both covers, cancel keeps, confirm swaps and bins the old one", async ({
+  browser,
+}) => {
   const alice = await join(browser, "Alice");
   const tag = stamp();
   await nominateManual(alice.page, `${tag} First`, { lane: "vote" });
-  await expect(alice.page.getByTestId("my-nomination")).toContainText(`Your nomination: ${tag} First`);
+  await expect(alice.page.getByTestId("slot-hero")).toContainText(`${tag} First`);
 
-  // Through the nominate form: the button says replace, a dialog asks, cancelling keeps things.
+  // Through the nominate form: the button says swap, the sheet asks, "Keep" cancels.
   await alice.page.goto("/nominate");
   await alice.page.getByText("Not on Hardcover? Add it by hand").click();
   await alice.page.locator("form input").first().fill(`${tag} Second`);
   await expect(alice.page.getByText(`You already have “${tag} First” lined up`)).toBeVisible();
-  alice.page.once("dialog", (d) => void d.dismiss());
-  await alice.page.getByRole("button", { name: "Line up for the vote (replace)" }).click();
+  await alice.page.getByRole("button", { name: "Line up for the vote (swap)" }).click();
+  const sheet = alice.page.getByRole("dialog", { name: "Swap your nomination?" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText(`${tag} First`);
+  await expect(sheet).toContainText(`${tag} Second`);
+  await sheet.getByRole("button", { name: /^Keep/ }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(alice.page).toHaveURL(/\/nominate$/);
-  alice.page.once("dialog", (d) => {
-    expect(d.message()).toContain(`Replace “${tag} First” as your nomination with “${tag} Second”`);
-    void d.accept();
-  });
-  await alice.page.getByRole("button", { name: "Line up for the vote (replace)" }).click();
-  await expect(alice.page.getByTestId("my-nomination")).toContainText(`Your nomination: ${tag} Second`);
-  await expect(alice.page.getByTestId("nominations")).toContainText(`${tag} Second`);
+  await alice.page.getByRole("button", { name: "Line up for the vote (swap)" }).click();
+  await alice.page.getByRole("dialog").getByRole("button", { name: "Swap" }).click();
+  await expect(alice.page.getByTestId("slot-hero")).toContainText(`${tag} Second`);
   await expect(alice.page.getByTestId("bin")).toContainText(`${tag} First`);
-  await expect(alice.page.getByTestId("nominations")).not.toContainText(`${tag} First`);
 
   // From the bin: "Line up for the vote" asks too and swaps them back.
-  alice.page.once("dialog", (d) => void d.accept());
   await alice.page
     .getByTestId("bin")
     .locator(".card", { hasText: `${tag} First` })
     .getByRole("button", { name: "Line up for the vote" })
     .click();
-  await expect(alice.page.getByTestId("my-nomination")).toContainText(`Your nomination: ${tag} First`);
+  await alice.page.getByRole("dialog").getByRole("button", { name: "Swap" }).click();
+  await expect(alice.page.getByTestId("slot-hero")).toContainText(`${tag} First`);
   await expect(alice.page.getByTestId("bin")).toContainText(`${tag} Second`);
 
-  // Bob can line up a bin suggestion of Alice's as HIS nomination, but can't take her nomination.
+  // Bob (no nomination yet) lines up Alice's bin suggestion without a sheet; it's now his.
   const bob = await join(browser, "Bob");
-  await expect(
-    bob.page
-      .getByTestId("nominations")
-      .locator(".card", { hasText: `${tag} First` })
-      .getByRole("button"),
-  ).toHaveCount(0);
   await bob.page
     .getByTestId("bin")
     .locator(".card", { hasText: `${tag} Second` })
     .getByRole("button", { name: "Line up for the vote" })
     .click();
-  await expect(bob.page.getByTestId("my-nomination")).toContainText(`Your nomination: ${tag} Second`);
-  await expect(bob.page.getByTestId("nominations").locator(".card", { hasText: `${tag} Second` })).toContainText(
-    "nominated by Bob",
+  await expect(bob.page.getByTestId("slot-hero")).toContainText(`${tag} Second`);
+  await expect(bob.page.getByTestId("nominations").locator(".card", { hasText: `${tag} First` })).toContainText(
+    "Alice",
   );
-  // Alice added it, but Bob has it lined up: Alice can't remove it now.
+  // Alice sees Bob's nomination land live, and the length balance line appears once lengths exist.
   await expect(alice.page.getByTestId("nominations").locator(".card", { hasText: `${tag} Second` })).toBeVisible({
     timeout: 10_000,
   });
@@ -164,13 +167,14 @@ test("a stale tab removing a book that is already gone gets a toast and rolls ba
   await nominateManual(alice.page, title);
   const tab2 = await alice.context.newPage();
   await tab2.goto("/");
-  const stale = tab2.locator(".card", { hasText: title });
+  const stale = tab2.getByTestId("bin").locator(".card", { hasText: title });
   await expect(stale).toBeVisible();
-  // Stop tab2 hearing about the removal (live updates), so it really is stale.
-  await tab2.context().setOffline(false);
-  await tab2.evaluate(() => (window as unknown as { __w2rPause?: boolean }).__w2rPause);
-  await alice.page.locator(".card", { hasText: title }).getByRole("button", { name: "Remove" }).click();
-  await expect(alice.page.locator(".card", { hasText: title })).toHaveCount(0);
+  await alice.page
+    .getByTestId("bin")
+    .locator(".card", { hasText: title })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(alice.page.locator("main .card", { hasText: title })).toHaveCount(0);
   await eventually(async () => !(await api.listBooks()).some((b) => b.title === title), "server-side removal");
   // tab2 may already have refreshed through the live subscription; if the card is gone, that is the live path working.
   if ((await stale.count()) === 0) {
@@ -182,29 +186,31 @@ test("a stale tab removing a book that is already gone gets a toast and rolls ba
   await leave(alice);
 });
 
-test("a nomination that is in an open vote can't be withdrawn or replaced", async ({ browser }) => {
+test("a nomination that is in an open vote is locked: no withdraw, no swap", async ({ browser }) => {
   const alice = await join(browser, "Alice");
   const tag = stamp();
   const a = await api.nominate("Alice", { title: `${tag} In Round A` });
   const b = await api.nominate("Bob", { title: `${tag} In Round B` });
-  await alice.page.goto("/rounds/new");
-  await alice.page.getByLabel("Round name").fill(`${tag} lock`);
-  await alice.page.getByRole("button", { name: "Open voting" }).click();
-  await expect(alice.page.getByText("Your ballot")).toBeVisible();
-  const roundId = alice.page.url().split("/rounds/")[1]!;
+  const roundId = await api.createRound("Alice", {
+    title: `${tag} lock`,
+    method: "approval",
+    secret: true,
+    bookIds: [a.id, b.id],
+  });
   await alice.page.goto("/");
-  await card(alice.page, `${tag} In Round A`).getByRole("button", { name: "Withdraw to the bin" }).click();
-  await expect(toast(alice.page)).toContainText("in a vote right now");
-  await expect(alice.page.getByTestId("nominations").locator(".card", { hasText: `${tag} In Round A` })).toBeVisible();
+  const hero = alice.page.getByTestId("slot-hero");
+  await expect(hero).toContainText(`${tag} In Round A`);
+  await expect(hero).toContainText("locked until it closes");
+  await expect(hero.getByRole("button", { name: "Withdraw to the bin" })).toHaveCount(0);
   await nominateManual(alice.page, `${tag} Spare`);
-  alice.page.once("dialog", (d) => void d.accept());
   await alice.page
     .getByTestId("bin")
     .locator(".card", { hasText: `${tag} Spare` })
     .getByRole("button", { name: "Line up for the vote" })
     .click();
+  await alice.page.getByRole("dialog").getByRole("button", { name: "Swap" }).click();
   await expect(toast(alice.page)).toContainText("in a vote right now");
-  await expect(alice.page.getByTestId("my-nomination")).toContainText(`Your nomination: ${tag} In Round A`);
+  await expect(alice.page.getByTestId("slot-hero")).toContainText(`${tag} In Round A`);
   await api.deleteRound("Alice", roundId);
   await api.removeBook("Alice", a.id);
   await api.removeBook("Bob", b.id);

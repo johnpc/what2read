@@ -1,5 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BOOKS_KEY, fetchBooks, nominateBook, promoteBook, removeBook, unpickBook, withdrawBook } from "./booksApi";
+import {
+  BOOKS_KEY,
+  fetchBooks,
+  markFinished,
+  nominateBook,
+  promoteBook,
+  removeBook,
+  setDone,
+  setMeeting,
+  unpickBook,
+  withdrawBook,
+} from "./booksApi";
+import { useToastStore } from "@/components/toastStore";
 import { useIdentity, useName } from "@/features/access/useName";
 import type { Book, BookInput, Lane } from "@shared/types";
 import { applyPromote, applyWithdraw, splitShelf } from "./shelfModel";
@@ -53,7 +65,11 @@ export function useNominateBook() {
 export function usePromoteBook() {
   const { me } = useIdentity();
   return useBooksMutation<string>(
-    (bookId) => promoteBook(me, bookId),
+    async (bookId) => {
+      const b = await promoteBook(me, bookId);
+      useToastStore.getState().ok(`Lined up “${b.title}” as your nomination`);
+      return b;
+    },
     (list, bookId) => applyPromote(list, me, bookId),
   );
 }
@@ -61,8 +77,49 @@ export function usePromoteBook() {
 export function useWithdrawBook() {
   const { me } = useIdentity();
   return useBooksMutation<string>(
-    (bookId) => withdrawBook(me, bookId),
+    async (bookId) => {
+      const b = await withdrawBook(me, bookId);
+      useToastStore.getState().ok(`“${b.title}” is back in the suggestion bin`);
+      return b;
+    },
     (list, bookId) => applyWithdraw(list, bookId),
+  );
+}
+
+export function useMarkFinished() {
+  const { me } = useIdentity();
+  return useBooksMutation<{ bookId: string; finished: boolean }>(
+    ({ bookId, finished }) => markFinished(me, bookId, finished),
+    (list, { bookId, finished }) =>
+      list.map((b) =>
+        b.id === bookId
+          ? {
+              ...b,
+              finishedBy: finished
+                ? [...b.finishedBy.filter((n) => n !== me), me]
+                : b.finishedBy.filter((n) => n !== me),
+            }
+          : b,
+      ),
+  );
+}
+
+export function useSetDone() {
+  return useBooksMutation<{ bookId: string; done: boolean }>(
+    async ({ bookId, done }) => {
+      const b = await setDone(bookId, done);
+      if (done) useToastStore.getState().ok(`“${b.title}” moved to Read. Time for the next vote.`);
+      return b;
+    },
+    (list, { bookId, done }) =>
+      list.map((b) => (b.id === bookId ? { ...b, doneAt: done ? (b.doneAt ?? new Date().toISOString()) : null } : b)),
+  );
+}
+
+export function useSetMeeting() {
+  return useBooksMutation<{ bookId: string; meetingAt: string | null }>(
+    ({ bookId, meetingAt }) => setMeeting(bookId, meetingAt),
+    (list, { bookId, meetingAt }) => list.map((b) => (b.id === bookId ? { ...b, meetingAt } : b)),
   );
 }
 
@@ -77,6 +134,11 @@ export function useRemoveBook() {
 export function useUnpickBook() {
   return useBooksMutation<string>(
     (bookId) => unpickBook(bookId),
-    (list, bookId) => list.map((b) => (b.id === bookId ? { ...b, pickedAt: null, nominatedBy: null } : b)),
+    (list, bookId) =>
+      list.map((b) =>
+        b.id === bookId
+          ? { ...b, pickedAt: null, nominatedBy: null, finishedBy: [], doneAt: null, meetingAt: null }
+          : b,
+      ),
   );
 }

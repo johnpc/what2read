@@ -22,6 +22,15 @@ Sibling of [what2play](https://github.com/johnpc/what2play), rebuilt for books o
   One tap pre-fills the nomination form.
 - **Live** — every nomination, vote, close and delete reaches every open tab within a second
   (AppSync subscriptions); nobody refreshes.
+- **A clear loop** — Now leads with one sentence on what's happening and what to do; your
+  nomination is a hero card with Swap/Withdraw; a "Vote now" bar follows you while a vote is open
+  and you haven't voted; the winner becomes **We're reading** with per-person "I finished it",
+  a meeting date, and "We're done" → Read history → next vote.
+- **Deadlines** — a round can carry a deadline; once it passes, the next read auto-closes it to
+  the leader. The round page lists who it's still waiting on.
+- **Ranked by drag** — drag to reorder (arrows and tap-to-place too); every book must be placed.
+- Light and dark themes, avatars, a bottom tab bar on phones, a three-line first-run explainer,
+  neutral confirmation toasts, and a collapsing cover shelf when the suggestion bin grows.
 - **Rounds** — start a vote over the shelf (or a subset). Choose the method:
   - _Approval_: tick everything you'd happily read.
   - _Ranked choice_: order **every** book (a partial ranking is only a draft); decided by

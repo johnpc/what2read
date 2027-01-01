@@ -1,6 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { api, cleanupE2E } from "./api";
-import { eventually, join, leave, stamp, startRound, TAG, toast } from "./players";
+import {
+  eventually,
+  join,
+  leave,
+  navLink,
+  openClosePanel,
+  placeNext,
+  roundCard,
+  stamp,
+  startRound,
+  TAG,
+  toast,
+} from "./players";
 
 test.beforeEach(async () => cleanupE2E(TAG));
 test.afterAll(async () => cleanupE2E(TAG));
@@ -52,7 +64,12 @@ test("approval, open ballot: three players vote, everyone sees the live tally, a
   await expect(ballotBox(bob.page, titles[0]!)).not.toBeChecked();
   await expect(ballotBox(bob.page, titles[1]!)).toBeChecked();
 
+  // Alice (a nominator who hasn't voted) is listed as "waiting on".
+  await expect(alice.page.getByTestId("waiting-on")).toContainText("Alice");
+  await expect(alice.page.getByTestId("waiting-on")).not.toContainText("Bob");
+
   // Carol (not the creator) closes with the leader preselected.
+  await openClosePanel(carol.page);
   await expect(carol.page.getByText("2 of you have voted.")).toBeVisible({ timeout: 20_000 });
   await expect(carol.page.getByRole("button", { name: "Delete round" })).toHaveCount(0);
   await expect(carol.page.getByLabel("Winner")).toHaveValue(/.+/);
@@ -68,23 +85,33 @@ test("approval, open ballot: three players vote, everyone sees the live tally, a
   await expect(alice.page.getByText("We're reading")).toBeVisible({ timeout: 20_000 });
   await expect(bob.page.getByText("We're reading")).toBeVisible({ timeout: 20_000 });
 
-  // The winner left the shelf, shows under History → Picked, and can go back.
-  await alice.page.goto("/");
-  await expect(alice.page.locator(".card", { hasText: titles[1]! })).toHaveCount(0);
-  await expect(alice.page.locator(".card", { hasText: titles[0]! })).toBeVisible();
-  await alice.page.goto("/history");
-  await expect(alice.page.locator("a.card", { hasText: `${tag} approval` })).toContainText(`→ ${titles[1]}`);
-  const picked = alice.page.locator("section", { hasText: "Picked" }).locator(".card", { hasText: titles[1]! });
-  await expect(picked).toBeVisible();
-  await picked.getByRole("button", { name: "Back to the shelf" }).click();
-  await expect(picked).toHaveCount(0);
-  // The UI is optimistic; a full reload before the server has it would undo the click.
+  // The winner is now "We're reading": off the nominations, on the reading card; then done → Read → back to the bin.
+  await navLink(alice.page, "Now").click();
+  await expect(alice.page.getByTestId("nominations")).not.toContainText(titles[1]!);
+  const reading = alice.page.getByTestId("reading-now");
+  await expect(reading).toContainText(titles[1]!);
+  await expect(alice.page.getByTestId("next-up")).toContainText("We're reading");
+  await reading.getByRole("button", { name: "I finished it" }).click();
+  await expect(reading.getByRole("button", { name: "✓ I finished it" })).toBeVisible();
+  await expect(reading.getByLabel("Finished")).toContainText("Alice");
+  await navLink(bob.page, "Now").click();
+  await navLink(bob.page, "Now").click();
+  await expect(bob.page.getByTestId("reading-now").getByLabel("Finished")).toContainText("Alice", { timeout: 10_000 });
+  alice.page.once("dialog", (d) => void d.accept());
+  await reading.getByRole("button", { name: "We're done with it" }).click();
+  await expect(alice.page.getByTestId("reading-now")).toHaveCount(0);
+  await navLink(alice.page, "History").click();
+  await expect(roundCard(alice.page, `${tag} approval`)).toContainText(`→ ${titles[1]}`);
+  const readCard = alice.page.getByTestId("read-list").locator(".card", { hasText: titles[1]! });
+  await expect(readCard).toContainText("finished by");
+  await readCard.getByRole("button", { name: "Put back in the bin" }).click();
+  await expect(readCard).toHaveCount(0);
   await eventually(
     async () => (await api.listBooks()).find((b) => b.title === titles[1])?.pickedAt === null,
     "unpick to reach the server",
   );
-  await alice.page.getByRole("link", { name: "Now" }).click();
-  await expect(alice.page.locator(".card", { hasText: titles[1]! })).toBeVisible();
+  await navLink(alice.page, "Now").click();
+  await expect(alice.page.getByTestId("bin").locator(".card", { hasText: titles[1]! })).toBeVisible();
   await leave(alice, bob, carol);
 });
 
@@ -103,12 +130,12 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
   await expect(bob.page.getByText("Live tally")).toHaveCount(0);
 
   // Bob ranks C, A, B, then moves B up: C, B, A. A partial ranking is a draft, not a vote.
-  await bob.page.getByRole("button", { name: `+ ${titles[2]}` }).click();
+  await placeNext(bob.page, titles[2]!).click();
   await expect(bob.page.getByText("Rank 2 more books to cast your ballot")).toBeVisible();
   await expect(bob.page.getByLabel("Who has voted")).toHaveCount(0);
-  await bob.page.getByRole("button", { name: `+ ${titles[0]}` }).click();
+  await placeNext(bob.page, titles[0]!).click();
   await expect(bob.page.getByText("Rank 1 more book to cast your ballot")).toBeVisible();
-  await bob.page.getByRole("button", { name: `+ ${titles[1]}` }).click();
+  await placeNext(bob.page, titles[1]!).click();
   const rows = bob.page.locator("ol li");
   await expect(rows).toHaveCount(3);
   await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
@@ -121,16 +148,16 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
   // Removing one makes it a draft again; the saved ballot stays complete on the server.
   await rows.nth(1).getByRole("button", { name: "Remove from ranking" }).click();
   await expect(bob.page.getByText("Rank 1 more book to cast your ballot")).toBeVisible();
-  await bob.page.getByRole("button", { name: `+ ${titles[1]}` }).click();
+  await placeNext(bob.page, titles[1]!).click();
   await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
   await expect(rows.nth(2)).toContainText(titles[1]!); // order is now C, A, B
 
   // Alice ranks A, C, B. Carol ranks A, B, C.
   await alice.page.goto(`/rounds/${roundId}`);
-  for (const i of [0, 2, 1]) await alice.page.getByRole("button", { name: `+ ${titles[i]}` }).click();
+  for (const i of [0, 2, 1]) await placeNext(alice.page, titles[i]!).click();
   await expect(alice.page.getByText("Saved. Change it any time")).toBeVisible();
   await carol.page.goto(`/rounds/${roundId}`);
-  for (const i of [0, 1, 2]) await carol.page.getByRole("button", { name: `+ ${titles[i]}` }).click();
+  for (const i of [0, 1, 2]) await placeNext(carol.page, titles[i]!).click();
   await expect(carol.page.getByText("Saved. Change it any time")).toBeVisible();
 
   // Secret: Carol sees who voted but no tally; her own ballot survives a reload.
@@ -143,6 +170,7 @@ test("ranked, secret ballot: others' ballots stay hidden until close; results co
   await expect(carol.page.locator("ol li").first()).toContainText(titles[0]!);
 
   // Close from Alice's page: IRV says A (2 first choices of 3 = majority).
+  await openClosePanel(alice.page);
   await expect(alice.page.getByText("3 of you have voted.")).toBeVisible({ timeout: 20_000 });
   const chosen = await alice.page.getByLabel("Winner").locator("option:checked").textContent();
   expect(chosen).toContain(`${titles[0]} (leading)`);
@@ -212,11 +240,12 @@ test("10 points: the budget is enforced in the UI and the tally sums it", async 
   await expect(tally.locator("li", { hasText: titles[0]! })).toContainText("7 pts");
   await expect(tally.locator("li", { hasText: titles[1]! })).toContainText("7 pts");
   // a tie: closing asks for a pick
+  await openClosePanel(alice.page);
   await expect(alice.page.getByText("It's a tie: pick the winner.")).toBeVisible();
   await alice.page.getByLabel("Winner").selectOption({ label: `${titles[1]} (leading)` });
   await alice.page.getByRole("button", { name: "Close & read" }).click();
   await expect(alice.page.getByText("We're reading")).toBeVisible();
-  await expect(alice.page.locator(".card", { hasText: "We're reading" })).toContainText(titles[1]!);
+  await expect(alice.page.locator("main .card", { hasText: "We're reading" }).first()).toContainText(titles[1]!);
   await leave(alice, carol);
 });
 
@@ -241,22 +270,27 @@ test("starting a round needs two books; the creator alone can delete an open rou
 
   await bob.page.goto(`/rounds/${roundId}`);
   await expect(bob.page.getByText("Your ballot")).toBeVisible();
+  await openClosePanel(bob.page);
   await expect(bob.page.getByRole("button", { name: "Delete round" })).toHaveCount(0);
   await bob.page.goto("/");
-  await expect(bob.page.locator("a.card", { hasText: `${tag} delete me` })).toContainText("voting open");
+  await expect(roundCard(bob.page, `${tag} delete me`)).toContainText("voting open");
+  // The vote bar follows Bob (he hasn't voted) and disappears once he has.
+  await expect(bob.page.getByTestId("vote-bar")).toContainText(`${tag} delete me`);
   await bob.page.goto(`/rounds/${roundId}`);
-  await bob.page.getByRole("button", { name: `+ ${tag} Del A` }).click();
-  await bob.page.getByRole("button", { name: `+ ${tag} Del B` }).click();
+  await placeNext(bob.page, `${tag} Del A`).click();
+  await placeNext(bob.page, `${tag} Del B`).click();
   await expect(bob.page.getByText("Saved. Change it any time")).toBeVisible();
 
+  await expect(bob.page.getByTestId("vote-bar")).toHaveCount(0);
+  await openClosePanel(alice.page);
   alice.page.once("dialog", (d) => void d.accept());
   await alice.page.getByRole("button", { name: "Delete round" }).click();
-  await expect(alice.page.getByText("The shelf")).toBeVisible();
-  await expect(alice.page.locator("a.card", { hasText: `${tag} delete me` })).toHaveCount(0);
+  await expect(alice.page.getByTestId("slot-hero")).toBeVisible();
+  await expect(roundCard(alice.page, `${tag} delete me`)).toHaveCount(0);
   // Bob, still on the round, gets the error state once his poll fails.
   await expect(bob.page.getByText("Couldn't load this.")).toBeVisible({ timeout: 20_000 });
   await bob.page.goto("/");
-  await expect(bob.page.locator("a.card", { hasText: `${tag} delete me` })).toHaveCount(0);
+  await expect(roundCard(bob.page, `${tag} delete me`)).toHaveCount(0);
   await api.removeBook("Alice", a.id);
   await api.removeBook("Bob", b.id);
   await leave(alice, bob);

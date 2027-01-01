@@ -29,13 +29,22 @@ export type Book = {
    * Each person lines up at most one book for the next vote.
    */
   nominatedBy: string | null;
-  /** Set when a round closed with this book as the winner. */
+  /** Set when a round closed with this book as the winner: the club is reading it. */
   pickedAt: string | null;
+  /** People who have finished it (while it's the current read). */
+  finishedBy: string[];
+  /** Set when the club marks the read done; it then moves to the Read history. */
+  doneAt: string | null;
+  /** When the club meets to discuss it, if a date was set. */
+  meetingAt: string | null;
   createdAt: string;
 };
 
 /** What nominateBook accepts; who added it comes from the caller's chosen name. */
-export type BookInput = Omit<Book, "id" | "addedBy" | "nominatedBy" | "pickedAt" | "createdAt">;
+export type BookInput = Omit<
+  Book,
+  "id" | "addedBy" | "nominatedBy" | "pickedAt" | "finishedBy" | "doneAt" | "meetingAt" | "createdAt"
+>;
 
 /** Where a new book goes: lined up as your one nomination, or into the suggestion bin. */
 export type Lane = "vote" | "bin";
@@ -49,6 +58,9 @@ export type Round = {
   createdBy: string;
   bookIds: string[];
   winnerBookId: string | null;
+  /** Optional deadline; once passed, the next read auto-closes the round to the leader. */
+  closesAt: string | null;
+  autoClosed: boolean;
   createdAt: string;
   closedAt: string | null;
 };

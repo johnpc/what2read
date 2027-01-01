@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Book } from "@shared/types";
 import { formatAuthors, formatDuration, formatRating } from "@shared/format";
+import { Who } from "@/components/Avatar";
 
 type Props = {
   book: Book;
@@ -10,12 +11,16 @@ type Props = {
   selected?: boolean;
   onClick?: () => void;
   compact?: boolean;
+  /** Compact cards can expand on tap to show the blurb and genres. */
+  expandable?: boolean;
 };
 
-export function BookCard({ book, showWho, footer, selected, onClick, compact }: Props) {
+export function BookCard({ book, showWho, footer, selected, onClick, compact, expandable }: Props) {
+  const [open, setOpen] = useState(false);
   const Wrapper = onClick ? "button" : "div";
   const length = formatDuration(book.audioSeconds);
   const rating = formatRating(book.rating, book.ratingsCount);
+  const showDetails = !compact || open;
   return (
     <Wrapper
       onClick={onClick}
@@ -42,41 +47,53 @@ export function BookCard({ book, showWho, footer, selected, onClick, compact }: 
             {formatAuthors(book.authors)}
             {book.releaseYear ? ` · ${book.releaseYear}` : ""}
           </p>
+          {/* The pitch is the most human thing on the shelf: it reads as the subtitle. */}
+          {book.note && <p className="mt-1 text-sm text-fg/90">“{book.note}”</p>}
         </div>
-        {!compact && book.description && <p className="line-clamp-3 text-sm text-muted">{book.description}</p>}
+        {showDetails && book.description && <p className="line-clamp-3 text-sm text-muted">{book.description}</p>}
         <div className="flex flex-wrap gap-1.5">
           {length && <span className="chip border-accent/40 text-accent">🎧 {length}</span>}
           {!length && book.hasAudiobook && <span className="chip">🎧 audiobook</span>}
           {book.pages && <span className="chip">{book.pages} pages</span>}
           {rating && <span className="chip">{rating}</span>}
-          {!compact &&
+          {showDetails &&
             book.genres.slice(0, 2).map((g) => (
               <span key={g} className="chip">
                 {g}
               </span>
             ))}
         </div>
-        {book.note && <p className="text-sm italic text-fg/80">&ldquo;{book.note}&rdquo;</p>}
-        <div className="mt-auto flex items-center justify-between pt-1 text-xs text-muted">
-          <span>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs text-muted">
+          <span className="min-w-0 truncate">
             {showWho &&
               (book.nominatedBy ? (
-                <span className="text-accent">nominated by {book.nominatedBy}</span>
+                <span className="inline-flex items-center gap-1 text-accent">
+                  nominated by <Who name={book.nominatedBy} />
+                </span>
               ) : (
-                `added by ${book.addedBy}`
+                <span className="inline-flex items-center gap-1">
+                  added by <Who name={book.addedBy} />
+                </span>
               ))}
           </span>
-          {book.hardcoverUrl && (
-            <a
-              href={book.hardcoverUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="underline hover:text-fg"
-              onClick={(e) => e.stopPropagation()}
-            >
-              Hardcover ↗
-            </a>
-          )}
+          <span className="flex shrink-0 items-center gap-3">
+            {compact && expandable && !onClick && (
+              <button type="button" className="underline hover:text-fg" onClick={() => setOpen((o) => !o)}>
+                {open ? "Less" : "More"}
+              </button>
+            )}
+            {book.hardcoverUrl && (
+              <a
+                href={book.hardcoverUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-fg"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Hardcover ↗
+              </a>
+            )}
+          </span>
         </div>
         {footer}
       </div>

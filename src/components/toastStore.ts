@@ -1,4 +1,5 @@
-type Toast = { id: number; message: string };
+export type ToastTone = "error" | "ok";
+type Toast = { id: number; message: string; tone: ToastTone };
 type Listener = () => void;
 
 // A tiny external store so non-React code (the react-query MutationCache) can push toasts.
@@ -12,8 +13,14 @@ export const EMPTY_TOASTS: Toast[] = [];
 
 export const useToastStore = {
   getState: () => ({
+    /** Red: something failed and was rolled back. */
     push(message: string): void {
-      state.toasts = [...state.toasts, { id: state.nextId++, message }];
+      state.toasts = [...state.toasts, { id: state.nextId++, message, tone: "error" }];
+      emit();
+    },
+    /** Neutral: a quiet confirmation ("Lined up", "Vote saved"). */
+    ok(message: string): void {
+      state.toasts = [...state.toasts, { id: state.nextId++, message, tone: "ok" }];
       emit();
     },
     dismiss(id: number): void {

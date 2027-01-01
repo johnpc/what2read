@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Book } from "@shared/types";
 import { POINTS_BUDGET } from "@shared/types";
 import { approvedOf, moveInRanking, pointsOf, pointsSpent, setPoints, toggleApproved } from "@shared/ballot";
@@ -37,14 +38,46 @@ function ApprovalBallot({ ballot, booksById, bookIds }: Props) {
 }
 
 function RankedBallot({ ballot, booksById }: Omit<Props, "bookIds">) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const rank = (next: string[]): void => ballot.update({ ranking: next });
+  const drop = (targetId: string): void => {
+    if (!dragging || dragging === targetId) return;
+    const without = ballot.ranking.filter((x) => x !== dragging);
+    const at = without.indexOf(targetId);
+    without.splice(at, 0, dragging);
+    rank(without);
+    setDragging(null);
+    setOver(null);
+  };
   return (
     <div className="flex flex-col gap-4">
-      <ol className="flex flex-col gap-2">
+      <ol className="flex flex-col gap-2" aria-label="Your ranking">
         {ballot.ranking.map((id, i) => (
-          <li key={id} className="flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/5 p-3">
-            <span className="w-6 font-mono text-accent">{i + 1}</span>
+          <li
+            key={id}
+            draggable
+            onDragStart={() => setDragging(id)}
+            onDragEnd={() => {
+              setDragging(null);
+              setOver(null);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (over !== id) setOver(id);
+            }}
+            onDrop={() => drop(id)}
+            className={`flex cursor-grab items-center gap-3 rounded-xl border p-3 active:cursor-grabbing ${
+              over === id && dragging !== id ? "border-accent bg-accent/20" : "border-accent/40 bg-accent/5"
+            } ${dragging === id ? "opacity-50" : ""}`}
+          >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-sm font-bold text-ink">
+              {i + 1}
+            </span>
             <span className="flex-1 font-medium">{title(booksById, id)}</span>
+            <span className="hidden text-muted sm:inline" aria-hidden="true">
+              ⋮⋮
+            </span>
             <button
               type="button"
               className="btn-ghost px-2 py-1"
@@ -77,13 +110,18 @@ function RankedBallot({ ballot, booksById }: Omit<Props, "bookIds">) {
       {ballot.unranked.length > 0 && (
         <div>
           <p className="mb-2 text-sm text-muted">
-            Not ranked yet (tap to add, in order of preference; every book must be ranked):
+            {ballot.ranking.length === 0
+              ? "Tap your favourite first, then the next, until every book is placed."
+              : "Still to place (tap to add next; drag to reorder):"}
           </p>
           <ul className="flex flex-wrap gap-2">
             {ballot.unranked.map((id) => (
               <li key={id}>
                 <button type="button" className="btn-ghost" onClick={() => rank([...ballot.ranking, id])}>
-                  + {title(booksById, id)}
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-line font-mono text-xs">
+                    {ballot.ranking.length + 1}
+                  </span>
+                  {title(booksById, id)}
                 </button>
               </li>
             ))}

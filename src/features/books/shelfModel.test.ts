@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPromote, applyWithdraw, replaceQuestion, splitShelf } from "./shelfModel";
+import { applyPromote, applyWithdraw, lengthBalance, replaceQuestion, splitShelf } from "./shelfModel";
 import type { Book } from "@shared/types";
 
 const mk = (id: string, over: Partial<Book>): Book => ({
@@ -22,6 +22,9 @@ const mk = (id: string, over: Partial<Book>): Book => ({
   addedBy: "A",
   nominatedBy: null,
   pickedAt: null,
+  finishedBy: [],
+  doneAt: null,
+  meetingAt: null,
   createdAt: "",
   ...over,
 });
@@ -47,6 +50,19 @@ describe("shelf", () => {
     expect(next.find((b) => b.id === "b")?.nominatedBy).toBe("Alice");
     expect(next.find((b) => b.id === "a")?.nominatedBy).toBeNull();
     expect(applyWithdraw(books, "d").find((b) => b.id === "d")?.nominatedBy).toBeNull();
+  });
+  it("reading vs read, length balance", () => {
+    const list = [
+      mk("r1", { pickedAt: "2", audioSeconds: 3600 }),
+      mk("r2", { pickedAt: "3", audioSeconds: 7200 }),
+      mk("d1", { pickedAt: "1", doneAt: "5", audioSeconds: 100 }),
+      mk("x", { audioSeconds: null }),
+    ];
+    const s = splitShelf(list, null);
+    expect(s.reading.map((b) => b.id)).toEqual(["r2", "r1"]);
+    expect(s.read.map((b) => b.id)).toEqual(["d1"]);
+    expect(lengthBalance(list.slice(0, 2))).toEqual({ withLength: 2, totalSeconds: 10800, avgSeconds: 5400 });
+    expect(lengthBalance([])).toEqual({ withLength: 0, totalSeconds: 0, avgSeconds: 0 });
   });
   it("asks the right question", () => {
     expect(replaceQuestion(mk("a", { title: "Dune" }), "Emma")).toContain(

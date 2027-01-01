@@ -39,8 +39,13 @@ export function useCreateRound() {
   const { me } = useIdentity();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { title: string; method: VotingMethod; secret: boolean; bookIds: string[] }) =>
-      createRound(me, input),
+    mutationFn: (input: {
+      title: string;
+      method: VotingMethod;
+      secret: boolean;
+      bookIds: string[];
+      closesAt?: string | null;
+    }) => createRound(me, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ROUNDS_KEY }),
   });
 }

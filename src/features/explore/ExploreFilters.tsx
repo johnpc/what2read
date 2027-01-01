@@ -4,6 +4,12 @@ import { activeFilterCount, EMPTY_FILTERS } from "./filters";
 
 type Props = { value: FilterForm; onChange: (next: FilterForm) => void };
 
+const PRESETS: readonly (readonly [string, string, string, string])[] = [
+  ["Short", "", "8", "≤8h"],
+  ["Medium", "8", "14", "8–14h"],
+  ["Long", "14", "", "14h+"],
+];
+
 export function ExploreFiltersBar({ value, onChange }: Props) {
   const set = (patch: Partial<FilterForm>): void => onChange({ ...value, ...patch });
   const active = activeFilterCount(value);
@@ -77,15 +83,32 @@ export function ExploreFiltersBar({ value, onChange }: Props) {
           />
         </label>
       </div>
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={value.audiobookOnly}
-            onChange={(e) => set({ audiobookOnly: e.target.checked })}
-          />
-          Has an audiobook
-        </label>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={value.audiobookOnly}
+              onChange={(e) => set({ audiobookOnly: e.target.checked })}
+            />
+            Has an audiobook
+          </label>
+          {/* Quick length presets: a club with listeners balances short and long months. */}
+          {PRESETS.map(([label, min, max, hint]) => {
+            const on = value.minHours === min && value.maxHours === max;
+            return (
+              <button
+                key={label}
+                type="button"
+                className={`chip ${on ? "border-accent text-accent" : ""}`}
+                aria-pressed={on}
+                onClick={() => set(on ? { minHours: "", maxHours: "" } : { minHours: min, maxHours: max })}
+              >
+                {label} {hint}
+              </button>
+            );
+          })}
+        </span>
         <button
           type="button"
           className="btn-ghost px-3 py-1 text-xs"

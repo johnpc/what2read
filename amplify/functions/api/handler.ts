@@ -42,12 +42,31 @@ export const handler = async (event: Event): Promise<unknown> => {
     case "unpickBook":
       await ops.unpickBook(a.bookId);
       return change("books", a.bookId);
-    case "listRounds":
+    case "listRounds": {
+      for (const id of await ops.autoCloseDue()) await publish("round", id);
       return ops.listRounds();
-    case "roundDetail":
+    }
+    case "roundDetail": {
+      for (const id of await ops.autoCloseDue()) await publish("round", id);
       return ops.roundDetail(a.me, a.roundId);
+    }
+    case "markFinished": {
+      const book = await ops.markFinished(a.me, a.bookId, a.finished);
+      await publish("books", book.id);
+      return book;
+    }
+    case "setDone": {
+      const book = await ops.setDone(a.bookId, a.done);
+      await publish("books", book.id);
+      return book;
+    }
+    case "setMeeting": {
+      const book = await ops.setMeeting(a.bookId, a.meetingAt);
+      await publish("books", book.id);
+      return book;
+    }
     case "createRound": {
-      const id = await ops.createRound(a.me, a.title, a.method, a.secret, a.bookIds);
+      const id = await ops.createRound(a.me, a.title, a.method, a.secret, a.bookIds, a.closesAt);
       await publish("rounds", id);
       return id;
     }

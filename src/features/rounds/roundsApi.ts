@@ -15,9 +15,10 @@ export async function fetchRoundDetail(me: string, roundId: string): Promise<Rou
 
 export async function createRound(
   me: string,
-  input: { title: string; method: VotingMethod; secret: boolean; bookIds: string[] },
+  input: { title: string; method: VotingMethod; secret: boolean; bookIds: string[]; closesAt?: string | null },
 ): Promise<string> {
-  return unwrap(await backend.mutations.createRound({ me, ...input }));
+  const { closesAt, ...rest } = input;
+  return unwrap(await backend.mutations.createRound({ me, ...rest, closesAt: closesAt ?? undefined }));
 }
 
 export async function castBallot(me: string, roundId: string, payload: BallotPayload): Promise<void> {
